@@ -8,9 +8,6 @@ public class GameManager : MonoBehaviour
 {   
     public static GameManager Gary;
     public GameState currentState = GameState.None;
-    public int zombiesRemaining;
-    public bool isSurvival = true;
-    public TMP_Text messageText, winText, deathText, enemiesRemainingText;
     //public Button restart;
     public string scene;
     void Awake()
@@ -28,10 +25,7 @@ public class GameManager : MonoBehaviour
     }
     void Start()
     {
-        winText.enabled = false;
-        deathText.enabled = false;
         //restart.enabled = false;
-        if(!isSurvival) enemiesRemainingText.enabled = false;
         ResetRound();
     }
 
@@ -55,24 +49,19 @@ public class GameManager : MonoBehaviour
 
     IEnumerator GetReady(float time)
     {
-        deathText.enabled = false;
-        winText.enabled = false;
+
         ChangeState(GameState.GetReady);
 
-        messageText.enabled = true;
+
 
     
         for(int i = 0; i < time; i++)
         {
-            messageText.text = (time-i).ToString();
+
             yield return new WaitForSeconds(1f);
 
         }
-        messageText.text = "GO";
-        yield return new WaitForSeconds(1f);
 
-        messageText.enabled = false;
-        
         ChangeState(GameState.Playing);
         
     }

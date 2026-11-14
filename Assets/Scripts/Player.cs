@@ -18,7 +18,7 @@ public class Player : MonoBehaviour
     private Vector3 playerVelocity;
     private bool groundedPlayer;
     private float pushPower = 1;
-    public TMP_Text objectiveText, crosshair;
+    //public TMP_Text objectiveText, crosshair;
 
 
     [Header("Input Actions")]
@@ -55,7 +55,7 @@ public class Player : MonoBehaviour
 
         //sloppy way to lock cursor
         Cursor.lockState = CursorLockMode.Locked;
-        objectiveText.enabled = true;
+        //objectiveText.enabled = true;
 
         audioSource = GetComponent<AudioSource>();
     }
@@ -65,7 +65,7 @@ public class Player : MonoBehaviour
         {
             movement();
         }
-        else if(crosshair != null) crosshair.enabled = false;
+       // else if(crosshair != null) crosshair.enabled = false;
 
 
     }
