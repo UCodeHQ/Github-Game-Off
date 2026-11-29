@@ -470,22 +470,75 @@ def case(shape, width, depth, base, glass):
     shape.span((-width / 2, -depth / 2, base + glass), (width / 2, depth / 2, base + glass + 0.05), PALETTE["trim"])
 
 
-def trex_skull(shape, lift=0.0, scale=1.0):
-    s = scale
-    m = Matrix.Translation((0.0, 0.0, lift)) @ Matrix.Scale(s, 4)
-    shape.box((0.0, -0.05, 0.42), (0.62, 0.72, 0.5), PALETTE["bone"], m, (0.85, 0.8))
-    shape.box((0.0, 0.52, 0.32), (0.46, 0.62, 0.32), PALETTE["bone"], m, (0.7, 0.85))
-    shape.box((0.0, 0.9, 0.28), (0.34, 0.24, 0.22), PALETTE["bone"], m, (0.8, 0.8))
-    shape.box((0.0, 0.32, 0.08), (0.52, 1.02, 0.12), PALETTE["boneshade"], m, (0.9, 0.95))
+def loft(shape, sections, made, matrix=None, sides=8):
+    rings = []
+    for y, half, bottom, top in sections:
+        ring = []
+        middle = (bottom + top) / 2
+        tall = (top - bottom) / 2
+        for k in range(sides):
+            angle = 2 * math.pi * k / sides + math.pi / sides
+            ring.append((math.cos(angle) * half / math.cos(math.pi / sides), y,
+                         middle + math.sin(angle) * tall / math.cos(math.pi / sides)))
+        rings.append(ring)
+    points = [point for ring in rings for point in ring]
+    faces = [tuple(range(sides)), tuple(reversed(range((len(rings) - 1) * sides, len(rings) * sides)))]
+    for r in range(len(rings) - 1):
+        for k in range(sides):
+            a = r * sides + k
+            b = r * sides + (k + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
+    shape.polygon(points, faces, made, matrix)
+
+
+def skull_width(sections, y):
+    for (y0, w0, _, _), (y1, w1, _, _) in zip(sections, sections[1:]):
+        if y0 <= y <= y1:
+            return w0 + (w1 - w0) * (y - y0) / (y1 - y0)
+    return sections[-1][1]
+
+
+def hole(shape, sections, y, z, length, height, matrix):
+    half = skull_width(sections, y) + 0.012
+    shape.span((-half, y - length / 2, z - height / 2), (half, y + length / 2, z + height / 2), PALETTE["black"], matrix)
+
+
+def trex_skull(shape, matrix):
+    upper = [(-0.62, 0.24, 0.30, 0.6), (-0.52, 0.33, 0.2, 0.72), (-0.32, 0.37, 0.16, 0.76),
+             (-0.08, 0.33, 0.15, 0.71), (0.16, 0.26, 0.15, 0.62), (0.40, 0.21, 0.15, 0.53),
+             (0.62, 0.18, 0.16, 0.45), (0.80, 0.15, 0.17, 0.39), (0.90, 0.09, 0.21, 0.33)]
+    loft(shape, upper, PALETTE["bone"], matrix)
+    hole(shape, upper, -0.14, 0.55, 0.16, 0.16, matrix)
+    hole(shape, upper, 0.2, 0.4, 0.3, 0.13, matrix)
+    hole(shape, upper, -0.44, 0.52, 0.13, 0.22, matrix)
+    hole(shape, upper, 0.84, 0.31, 0.06, 0.05, matrix)
     for side in (-1, 1):
-        shape.span((side * 0.32, 0.02, 0.48), (side * 0.27, 0.22, 0.6), PALETTE["black"], m)
-        shape.span((side * 0.32, -0.32, 0.36), (side * 0.27, -0.12, 0.56), PALETTE["black"], m)
-        shape.span((side * 0.18, 0.98, 0.34), (side * 0.12, 1.02, 0.38), PALETTE["black"], m)
-        for i in range(6):
-            y = 0.15 + i * 0.13
-            shape.cylinder((side * 0.2 * (1.0 - i * 0.06), y, 0.2), 0.03, -0.12, PALETTE["white"], 4, 0.0, matrix=m)
-            shape.cylinder((side * 0.21 * (1.0 - i * 0.06), y + 0.05, 0.14), 0.025, 0.1, PALETTE["white"], 4, 0.0,
-                           matrix=m)
+        shape.box((side * 0.2, -0.17, 0.74), (0.12, 0.2, 0.08), PALETTE["boneshade"], matrix, (0.5, 0.6))
+        shape.box((side * 0.25, -0.43, 0.74), (0.1, 0.18, 0.1), PALETTE["boneshade"], matrix, (0.6, 0.6))
+    shape.box((0.0, 0.25, 0.56), (0.1, 0.75, 0.03), PALETTE["boneshade"], matrix)
+
+    jaw = matrix @ Matrix.Translation((0.0, -0.5, 0.22)) @ Matrix.Rotation(math.radians(-9), 4, "X") \
+        @ Matrix.Translation((0.0, 0.5, -0.22))
+    lower = [(-0.58, 0.28, 0.08, 0.27), (-0.34, 0.27, 0.02, 0.2), (-0.05, 0.24, 0.0, 0.16),
+             (0.25, 0.20, 0.02, 0.14), (0.55, 0.16, 0.04, 0.14), (0.80, 0.11, 0.06, 0.14)]
+    loft(shape, lower, PALETTE["boneshade"], jaw)
+    hole(shape, lower, -0.36, 0.13, 0.16, 0.06, jaw)
+
+    for side in (-1, 1):
+        for i in range(8):
+            y = -0.02 + i * 0.11
+            length = 0.13 - abs(i - 2.5) * 0.012
+            x = side * (skull_width(upper, y) - 0.035)
+            shape.cylinder((x, y, 0.17), 0.026, -length, PALETTE["white"], 5, 0.0, matrix=matrix)
+        for i in range(7):
+            y = 0.02 + i * 0.11
+            x = side * (skull_width(lower, y) - 0.03)
+            shape.cylinder((x, y, 0.13), 0.022, 0.09, PALETTE["white"], 5, 0.0, matrix=jaw)
+
+
+def skull_mount(shape, matrix):
+    shape.cylinder((0.0, -0.25, 0.0), 0.025, 0.36, PALETTE["darksteel"], 6, matrix=matrix)
+    shape.span((-0.06, -0.31, 0.32), (0.06, -0.19, 0.37), PALETTE["darksteel"], matrix)
 
 
 def skull_display(shape):
@@ -496,7 +549,10 @@ def skull_display(shape):
             shape.span((x - 0.03, y - 0.03, 0.9), (x + 0.03, y + 0.03, 2.45), PALETTE["brass"])
     shape.span((-1.2, -0.9, 2.45), (1.2, 0.9, 2.52), PALETTE["trim"])
     shape.span((-0.45, -0.45, 0.9), (0.45, 0.45, 1.05), PALETTE["stone"])
-    trex_skull(shape, 1.05, 1.0)
+    pose = Matrix.Translation((0.0, 0.0, 1.05)) @ Matrix.Rotation(math.radians(125), 4, "Z") \
+        @ Matrix.Translation((0.0, -0.14, 0.0))
+    skull_mount(shape, pose)
+    trex_skull(shape, pose @ Matrix.Translation((0.0, 0.0, 0.28)))
     shape.span((-0.3, -0.92, 0.35), (0.3, -0.9, 0.6), PALETTE["brass"])
 
 
