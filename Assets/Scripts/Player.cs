@@ -148,6 +148,13 @@ public class Player : MonoBehaviour
 
     }
 
+    public void AddRecoil(float degrees)
+    {
+        tiltRotation = Mathf.Clamp(tiltRotation - degrees, FirstPerson ? -85f : -90f, FirstPerson ? 85f : 90f);
+        cameraTransform.localEulerAngles = new Vector3(tiltRotation, 0, 0);
+        transform.Rotate(Vector3.up, Random.Range(-0.25f, 0.25f) * degrees);
+    }
+
     public void MoveToCharacter(Vector3 position, Quaternion rotation)
     {
         controller.enabled = false;

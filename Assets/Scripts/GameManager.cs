@@ -66,6 +66,20 @@ public class GameManager : MonoBehaviour
         
     }
 
+    public void RestartRound()
+    {
+        StopAllCoroutines();
+        ChangeState(GameState.PreRound);
+        Scene active = SceneManager.GetActiveScene();
+#if UNITY_EDITOR
+        if (active.buildIndex < 0)
+            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(active.path, new LoadSceneParameters(LoadSceneMode.Single));
+        else
+#endif
+            SceneManager.LoadScene(active.buildIndex);
+        StartCoroutine(GetReady(3));
+    }
+
     public GameState GetState()
     {
         return currentState;

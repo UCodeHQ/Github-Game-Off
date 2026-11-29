@@ -29,19 +29,48 @@ public sealed class CarryItem : MonoBehaviour
         }
     }
 
+    public Transform Owner { get; set; }
+    public bool IsKeycard => name == "Keycard";
+    public bool Held => body && body.isKinematic && !shape.enabled;
+
     public bool TryHold(Transform hand, bool firstPerson = false)
     {
         if (body.isKinematic || !shape.enabled)
             return false;
+        Attach(hand, firstPerson);
+        return true;
+    }
 
-        body.linearVelocity = Vector3.zero;
-        body.angularVelocity = Vector3.zero;
+    public void Stow(Transform bodyHand)
+    {
+        gameObject.SetActive(true);
+        Attach(bodyHand, false);
+        gameObject.SetActive(GunStats.IsGun(this));
+    }
+
+    public void Attach(Transform hand, bool firstPerson)
+    {
+        if (!body)
+            Awake();
+        if (!body.isKinematic)
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
         body.interpolation = RigidbodyInterpolation.None;
         body.collisionDetectionMode = CollisionDetectionMode.Discrete;
         body.isKinematic = true;
         shape.enabled = false;
         SetHand(hand, firstPerson);
-        return true;
+    }
+
+    public void Scatter(Vector3 position)
+    {
+        Owner = null;
+        gameObject.SetActive(true);
+        transform.SetParent(null, true);
+        transform.SetPositionAndRotation(position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+        Release();
     }
 
     public void SetHand(Transform hand, bool firstPerson)
@@ -53,7 +82,9 @@ public sealed class CarryItem : MonoBehaviour
             "Pistol" => new Vector3(-82f, 0f, 0f),
             "Lockpick" or "Flashlight" => new Vector3(-90f, 0f, 0f),
             "Broom" => new Vector3(0f, 90f, 180f),
-            "Fire Extinguisher" or "Throwable Bottle" => new Vector3(0f, 0f, 180f),
+            "Fire Extinguisher" => new Vector3(-90f, -90f, 180f),
+            "Throwable Bottle" => new Vector3(-90f, 0f, 180f),
+            "Keycard" => new Vector3(-65f, 0f, 0f),
             _ => Vector3.zero
         } : gripAngles;
         Vector3 offset = gripOffset;
@@ -64,7 +95,9 @@ public sealed class CarryItem : MonoBehaviour
                 "AR Rifle" => new Vector3(-0.072f, 0.02f, 0f),
                 "Broom" => new Vector3(0.34f, 0.24f, 0f),
                 "Lockpick" => new Vector3(0f, 0.03f, 0.08f),
-                "Fire Extinguisher" => new Vector3(0f, -0.065f, 0.04f),
+                "Fire Extinguisher" => new Vector3(-0.035f, 0.16f, 0.16f),
+                "Throwable Bottle" => new Vector3(-0.025f, 0.1f, 0.14f),
+                "Keycard" => new Vector3(-0.03f, 0.05f, 0.07f),
                 _ => Vector3.zero
             };
         }
