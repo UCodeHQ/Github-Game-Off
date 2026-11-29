@@ -29,6 +29,8 @@ public class Player : MonoBehaviour
 
 
     public AudioSource audioSource;
+    public bool FirstPerson { get; set; }
+    public bool ChangingCharacter { get; set; }
 
 
     private void OnEnable()
@@ -61,7 +63,7 @@ public class Player : MonoBehaviour
     }
     void Update()
     {
-        if(GameManager.Gary.currentState == GameState.Playing)
+        if (!ChangingCharacter && GameManager.Gary && GameManager.Gary.currentState == GameState.Playing)
         {
             movement();
         }
@@ -107,15 +109,19 @@ public class Player : MonoBehaviour
         }
         // read rotation input
         Vector2 look = lookAction.action.ReadValue<Vector2>();
+        float lookScale = FirstPerson && lookAction.action.activeControl?.device is Mouse
+            ? 0.11f
+            : rotationSpeed * Time.deltaTime;
 
         //rotate body around y axis
-        transform.Rotate(Vector3.up, look.x * rotationSpeed * Time.deltaTime);
+        transform.Rotate(Vector3.up, look.x * lookScale);
 
 
         // rotate camera
         //cameraTransform.Rotate(Vector3.right, look.y * rotationSpeed * Time.deltaTime);
-        tiltRotation += -look.y * rotationSpeed * Time.deltaTime;
-        tiltRotation = Mathf.Clamp(tiltRotation, -90.0f, 90.0f);
+        tiltRotation -= look.y * lookScale;
+        float pitchLimit = FirstPerson ? 85f : 90f;
+        tiltRotation = Mathf.Clamp(tiltRotation, -pitchLimit, pitchLimit);
         cameraTransform.localEulerAngles = new Vector3(tiltRotation, 0, 0);
         // Read input
         Vector2 input = moveAction.action.ReadValue<Vector2>();
@@ -140,5 +146,15 @@ public class Player : MonoBehaviour
         Vector3 finalMove = move * playerSpeed + Vector3.up * playerVelocity.y;
         controller.Move(finalMove * Time.deltaTime);
 
+    }
+
+    public void MoveToCharacter(Vector3 position, Quaternion rotation)
+    {
+        controller.enabled = false;
+        transform.SetPositionAndRotation(position, rotation);
+        controller.enabled = true;
+        playerVelocity = Vector3.zero;
+        tiltRotation = 0f;
+        cameraTransform.localRotation = Quaternion.identity;
     }
 }
