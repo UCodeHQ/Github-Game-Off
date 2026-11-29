@@ -371,21 +371,38 @@ public sealed class FirstPersonCrew : MonoBehaviour
 
             Vector3 next = stop;
             float best = float.PositiveInfinity;
-            for (int x = -1; x <= 1; x += 2)
+            for (int i = 0; i < 4; i++)
             {
-                for (int z = -1; z <= 1; z += 2)
+                Vector3 corner = BenchCorner(bench, i);
+                float toCorner = Vector3.Distance(Feet, corner);
+                if (toCorner < 0.13f || CrossesBench(Feet, corner, bench))
+                    continue;
+
+                float remaining = Vector3.Distance(corner, stop);
+                if (CrossesBench(corner, stop, bench))
                 {
-                    var corner = new Vector3(bench.center.x + x * (bench.extents.x + 0.18f),
-                        Feet.y, bench.center.z + z * (bench.extents.z + 0.18f));
-                    float toCorner = Vector3.Distance(Feet, corner);
-                    float distance = toCorner + Vector3.Distance(corner, stop);
-                    if (toCorner < 0.13f || distance >= best || CrossesBench(Feet, corner, bench))
-                        continue;
-                    best = distance;
-                    next = corner;
+                    remaining = float.PositiveInfinity;
+                    for (int j = 0; j < 4; j++)
+                    {
+                        Vector3 exit = BenchCorner(bench, j);
+                        if (j != i && !CrossesBench(corner, exit, bench) && !CrossesBench(exit, stop, bench))
+                            remaining = Mathf.Min(remaining, Vector3.Distance(corner, exit) + Vector3.Distance(exit, stop));
+                    }
                 }
+
+                if (toCorner + remaining >= best)
+                    continue;
+                best = toCorner + remaining;
+                next = corner;
             }
             return next;
+        }
+
+        private Vector3 BenchCorner(Bounds bench, int index)
+        {
+            float x = index < 2 ? bench.min.x - 0.18f : bench.max.x + 0.18f;
+            float z = index % 2 == 0 ? bench.min.z - 0.18f : bench.max.z + 0.18f;
+            return new Vector3(x, Feet.y, z);
         }
 
         private static bool CrossesBench(Vector3 start, Vector3 end, Bounds bench)

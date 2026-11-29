@@ -12,6 +12,8 @@ public sealed class CarryItem : MonoBehaviour
     private Transform originalParent;
     private RigidbodyInterpolation interpolation;
     private CollisionDetectionMode collisionDetection;
+    private Transform broom;
+    private Quaternion broomRotation;
 
     private void Awake()
     {
@@ -20,6 +22,11 @@ public sealed class CarryItem : MonoBehaviour
         originalParent = transform.parent;
         interpolation = body.interpolation;
         collisionDetection = body.collisionDetectionMode;
+        if (name == "Broom" && transform.childCount > 0)
+        {
+            broom = transform.GetChild(0);
+            broomRotation = broom.localRotation;
+        }
     }
 
     public bool TryHold(Transform hand, bool firstPerson = false)
@@ -59,6 +66,8 @@ public sealed class CarryItem : MonoBehaviour
             };
         }
         transform.SetLocalPositionAndRotation(offset, Quaternion.Euler(angles));
+        if (broom)
+            broom.localRotation = firstPerson ? Quaternion.AngleAxis(180f, Vector3.forward) * broomRotation : broomRotation;
     }
 
     public bool TryDrop(Transform player)
@@ -113,6 +122,8 @@ public sealed class CarryItem : MonoBehaviour
             return;
 
         transform.SetParent(originalParent, true);
+        if (broom)
+            broom.localRotation = broomRotation;
         shape.enabled = true;
         body.isKinematic = false;
         body.collisionDetectionMode = collisionDetection;
