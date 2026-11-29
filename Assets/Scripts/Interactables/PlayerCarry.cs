@@ -29,10 +29,6 @@ public sealed class PlayerCarry : MonoBehaviour
     {
         if (enabledInteract)
             interact.Disable();
-
-        if (heldItem)
-            heldItem.Release();
-        heldItem = null;
     }
 
     private void Update()

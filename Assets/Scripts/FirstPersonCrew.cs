@@ -101,9 +101,16 @@ public sealed class FirstPersonCrew : MonoBehaviour
         current.Pose(swing, Mathf.Cos(stride) * walking, pitch);
         CarryItem item = carry.HeldItem;
         raised = Mathf.MoveTowards(raised, item ? 0.055f : 0f, Time.deltaTime * 0.55f);
-        extended = Mathf.MoveTowards(extended, item && item.name == "AR Rifle" ? 0.24f : 0f, Time.deltaTime * 2.4f);
+        float reach = item ? item.name switch
+        {
+            "AR Rifle" => 0.24f,
+            "Broom" => 0.27f,
+            _ => 0f
+        } : 0f;
+        extended = Mathf.MoveTowards(extended, reach, Time.deltaTime * 2.4f);
+        float lowered = item && item.name == "AR Rifle" ? extended * 0.13f : 0f;
         arm.transform.localPosition = armPosition + new Vector3(swing * 0.018f,
-            raised - Mathf.Abs(swing) * 0.026f - extended * 0.13f, extended);
+            raised - Mathf.Abs(swing) * 0.026f - lowered, extended);
     }
 
     private Crew LookAtCrew()

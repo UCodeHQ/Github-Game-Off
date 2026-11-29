@@ -60,6 +60,7 @@ public sealed class CarryItem : MonoBehaviour
         {
             offset += name switch
             {
+                "Broom" => new Vector3(0.34f, 0.24f, 0f),
                 "Lockpick" => new Vector3(0f, 0.03f, 0.08f),
                 "Fire Extinguisher" => new Vector3(0f, -0.065f, 0.04f),
                 _ => Vector3.zero
@@ -67,7 +68,7 @@ public sealed class CarryItem : MonoBehaviour
         }
         transform.SetLocalPositionAndRotation(offset, Quaternion.Euler(angles));
         if (broom)
-            broom.localRotation = firstPerson ? Quaternion.AngleAxis(180f, Vector3.forward) * broomRotation : broomRotation;
+            broom.localRotation = firstPerson ? Quaternion.AngleAxis(35f, Vector3.right) * broomRotation : broomRotation;
     }
 
     public bool TryDrop(Transform player)
