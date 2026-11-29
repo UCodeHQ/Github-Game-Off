@@ -49,6 +49,7 @@ public static class MuseumMapBuilder
         BuildKeycard(setup.transform, museum.transform);
         BuildDoors(museum.transform);
         ApplyGlass(museum.transform);
+        LightInterior(setup.transform, museum.transform);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -216,6 +217,53 @@ public static class MuseumMapBuilder
             if (changed)
                 renderer.sharedMaterials = slots;
         }
+    }
+
+    private static void LightInterior(Transform setup, Transform museum)
+    {
+        var holder = new GameObject("Interior Lights").transform;
+        holder.SetParent(museum, false);
+        foreach (Transform spot in museum.GetComponentsInChildren<Transform>(true).Where(child => child.name.StartsWith("Light_")).ToArray())
+        {
+            var lamp = new GameObject("Lamp " + spot.name.Substring(6)).AddComponent<Light>();
+            lamp.transform.SetParent(holder, false);
+            lamp.transform.position = spot.position;
+            lamp.type = LightType.Point;
+            lamp.range = 8f;
+            lamp.intensity = 1.35f;
+            lamp.color = new Color(1f, 0.93f, 0.82f);
+            lamp.shadows = LightShadows.None;
+            lamp.renderMode = LightRenderMode.ForcePixel;
+        }
+
+        Transform skull = Find(museum, "Spot_Skull");
+        var beam = new GameObject("Skull Spotlight").AddComponent<Light>();
+        beam.transform.SetParent(holder, false);
+        beam.transform.SetPositionAndRotation(skull.position, Quaternion.LookRotation(Vector3.down, Vector3.forward));
+        beam.type = LightType.Spot;
+        beam.spotAngle = 42f;
+        beam.range = 9f;
+        beam.intensity = 3.2f;
+        beam.color = new Color(1f, 0.92f, 0.78f);
+        beam.shadows = LightShadows.Soft;
+        beam.renderMode = LightRenderMode.ForcePixel;
+
+        Transform skylight = Find(museum, "Museum Skylight");
+        skylight.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        foreach (var collider in skylight.GetComponents<Collider>())
+            UnityEngine.Object.DestroyImmediate(collider);
+        Find(museum, "Ceiling Lamps").GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        foreach (Light sun in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.type == LightType.Directional))
+        {
+            Undo.RecordObject(sun, "Build Museum Map");
+            sun.shadows = LightShadows.Soft;
+        }
+
+        Camera view = setup.GetComponentInChildren<PlayerCarry>().view.GetComponent<Camera>();
+        Undo.RecordObject(view, "Build Museum Map");
+        view.renderingPath = RenderingPath.DeferredShading;
+        view.allowMSAA = false;
     }
 
     private static Transform Find(Transform root, string name)

@@ -94,6 +94,10 @@ PALETTE = {
     "ruby": material("ruby", (0.85, 0.10, 0.25), 0.1, 0.2),
     "card": material("card", (0.93, 0.93, 0.90), 0.5),
     "sign": material("sign", (0.15, 0.55, 0.30), 0.4, 0.0, 1.0, 1.0),
+    "ceiling": material("ceiling", (0.93, 0.91, 0.86)),
+    "roof": material("roof", (0.34, 0.33, 0.32)),
+    "lamp": material("lamp", (1.0, 0.95, 0.82), 0.3, 0.0, 1.0, 3.0),
+    "skylight": material("skylight", (0.75, 0.9, 1.0), 0.05, 0.0, 0.35),
 }
 
 collections = {}
@@ -336,6 +340,53 @@ for name, first, last, gaps in WALLS:
         wall_piece(cursor, stop, axis, fixed, 0.0, WALL_HEIGHT)
 
 shell.build("Museum Shell", (0.0, 0.0, 0.0), holder("Shell"))
+
+SKYLIGHT = (17.6, 22.4, 12.6, 16.6)
+ceiling = Shape()
+edge = WALL / 2
+for low, high in (((-edge, -edge), (45.1 + edge, SKYLIGHT[2])),
+                  ((-edge, SKYLIGHT[3]), (45.1 + edge, 21.2 + edge)),
+                  ((-edge, SKYLIGHT[2]), (SKYLIGHT[0], SKYLIGHT[3])),
+                  ((SKYLIGHT[1], SKYLIGHT[2]), (45.1 + edge, SKYLIGHT[3]))):
+    ceiling.span((low[0], low[1], WALL_HEIGHT), (high[0], high[1], WALL_HEIGHT + 0.05), PALETTE["ceiling"])
+    ceiling.span((low[0], low[1], WALL_HEIGHT + 0.05), (high[0], high[1], WALL_HEIGHT + 0.2), PALETTE["roof"])
+for x0, x1, y0, y1 in ((SKYLIGHT[0], SKYLIGHT[1], SKYLIGHT[2] - 0.2, SKYLIGHT[2]),
+                       (SKYLIGHT[0], SKYLIGHT[1], SKYLIGHT[3], SKYLIGHT[3] + 0.2),
+                       (SKYLIGHT[0] - 0.2, SKYLIGHT[0], SKYLIGHT[2] - 0.2, SKYLIGHT[3] + 0.2),
+                       (SKYLIGHT[1], SKYLIGHT[1] + 0.2, SKYLIGHT[2] - 0.2, SKYLIGHT[3] + 0.2)):
+    ceiling.span((x0, y0, WALL_HEIGHT + 0.2), (x1, y1, WALL_HEIGHT + 0.75), PALETTE["trim"])
+for i in range(1, 4):
+    x = SKYLIGHT[0] + (SKYLIGHT[1] - SKYLIGHT[0]) * i / 4
+    ceiling.span((x - 0.05, SKYLIGHT[2], WALL_HEIGHT + 0.6), (x + 0.05, SKYLIGHT[3], WALL_HEIGHT + 0.7), PALETTE["trim"])
+ceiling.build("Museum Ceiling", (0.0, 0.0, 0.0), holder("Shell"))
+
+glass_roof = Shape()
+glass_roof.span((SKYLIGHT[0], SKYLIGHT[2], WALL_HEIGHT + 0.68), (SKYLIGHT[1], SKYLIGHT[3], WALL_HEIGHT + 0.72), PALETTE["glass"])
+glass_roof.build("Museum Skylight", (0.0, 0.0, 0.0), holder("Shell"))
+
+LIGHT_ZONES = [
+    (0.0, 14.3, 0.0, 21.2), (14.3, 25.6, 0.0, 8.0), (14.3, 25.6, 8.0, 21.2), (25.6, 28.9, 11.0, 21.2),
+    (25.6, 32.7, 6.6, 11.0), (25.6, 32.7, 4.4, 6.6), (25.6, 32.7, 0.0, 4.4), (32.7, 39.1, 4.4, 11.0),
+    (39.1, 45.1, 4.4, 11.0), (39.1, 45.1, 0.0, 4.4), (32.7, 39.1, 0.0, 4.4), (28.9, 38.2, 11.0, 21.2),
+    (38.2, 45.1, 11.0, 16.0), (38.2, 45.1, 16.0, 21.2),
+]
+lamps = Shape()
+count = 0
+for x0, x1, y0, y1 in LIGHT_ZONES:
+    across = max(1, round((x1 - x0) / 5.0))
+    deep = max(1, round((y1 - y0) / 5.0))
+    for i in range(across):
+        for j in range(deep):
+            x = x0 + (x1 - x0) * (i + 0.5) / across
+            y = y0 + (y1 - y0) * (j + 0.5) / deep
+            if SKYLIGHT[0] - 0.6 < x < SKYLIGHT[1] + 0.6 and SKYLIGHT[2] - 0.6 < y < SKYLIGHT[3] + 0.6:
+                continue
+            lamps.span((x - 0.5, y - 0.5, WALL_HEIGHT - 0.06), (x + 0.5, y + 0.5, WALL_HEIGHT), PALETTE["trim"])
+            lamps.span((x - 0.42, y - 0.42, WALL_HEIGHT - 0.075), (x + 0.42, y + 0.42, WALL_HEIGHT - 0.06), PALETTE["lamp"])
+            count += 1
+            marker("Light_%02d" % count, x, y, WALL_HEIGHT - 0.35)
+lamps.build("Ceiling Lamps", (0.0, 0.0, 0.0), holder("Props"))
+marker("Spot_Skull", 20.0, 14.6, WALL_HEIGHT - 0.1)
 
 
 def door_leaf(name, axis, fixed, hinge, width, locked, flip=False):
