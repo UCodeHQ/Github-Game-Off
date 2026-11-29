@@ -41,13 +41,34 @@ public class Door : InteractableBase
 
     public void Open(Vector3 from)
     {
-        Vector3 away = hinge.position - from;
-        float side = Vector3.Dot(hinge.parent ? hinge.parent.forward : Vector3.forward, away) >= 0f ? 1f : -1f;
         if (!open)
-            targetAngle = openAngle * side;
+        {
+            Vector3 arm = ClosedCenter() - hinge.position;
+            arm.y = 0f;
+            Vector3 away = Vector3.ProjectOnPlane(ClosedCenter() - from, Vector3.up);
+            Vector3 swing = Quaternion.AngleAxis(openAngle, hinge.up) * arm - arm;
+            targetAngle = Vector3.Dot(swing, away) >= 0f ? openAngle : -openAngle;
+        }
         open = true;
         closeAt = Time.time + closeAfter;
         SetStatus(true);
+    }
+
+    private Vector3 ClosedCenter()
+    {
+        Quaternion now = hinge.localRotation;
+        hinge.localRotation = closedRotation;
+        Renderer[] parts = hinge.GetComponentsInChildren<Renderer>();
+        Vector3 center = hinge.position;
+        if (parts.Length > 0)
+        {
+            Bounds bounds = parts[0].bounds;
+            foreach (Renderer part in parts)
+                bounds.Encapsulate(part.bounds);
+            center = bounds.center;
+        }
+        hinge.localRotation = now;
+        return center;
     }
 
     public override void Interact()

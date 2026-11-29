@@ -1,0 +1,217 @@
+using System;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public static class MuseumMapBuilder
+{
+    private const string ScenePath = "Assets/Scenes/arcysscene.unity";
+    private const string ModelPath = "Assets/Models/Museum/Museum.fbx";
+    private const string GlassPath = "Assets/Models/Museum/Museum Glass.mat";
+    private const string SetupName = "Heist Crew and Props";
+    private static readonly string[] Officers = { "Patrol Officer", "Traffic Officer", "Tactical Officer" };
+
+    [MenuItem("MuseumShift/Build Museum Map")]
+    public static void Build()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (scene.path != ScenePath)
+            throw new InvalidOperationException("Open " + ScenePath + " first.");
+        GameObject setup = scene.GetRootGameObjects().FirstOrDefault(root => root.name == SetupName)
+                           ?? throw new InvalidOperationException(SetupName + " was not found.");
+
+        ConfigureImport();
+        Transform old = setup.transform.Find("Museum");
+        if (old)
+            Undo.DestroyObjectImmediate(old.gameObject);
+
+        var museum = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath), setup.transform);
+        PrefabUtility.UnpackPrefabInstance(museum, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        Undo.RegisterCreatedObjectUndo(museum, "Build Museum Map");
+        museum.name = "Museum";
+        museum.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        museum.transform.localScale = Vector3.one;
+        Transform thiefSpawn = Find(museum.transform, "Spawn_The Thief");
+        museum.transform.position -= new Vector3(thiefSpawn.position.x, 0f, thiefSpawn.position.z) - setup.transform.position;
+        Physics.SyncTransforms();
+
+        foreach (string retired in new[] { "Ground", "Prop Bench" })
+        {
+            Transform part = setup.transform.Find(retired);
+            if (part)
+                Undo.DestroyObjectImmediate(part.gameObject);
+        }
+
+        PlaceCrew(setup.transform, museum.transform);
+        PlaceProps(setup.transform, museum.transform);
+        BuildKeycard(setup.transform, museum.transform);
+        BuildDoors(museum.transform);
+        ApplyGlass(museum.transform);
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log("Museum map built.");
+    }
+
+    private static void ConfigureImport()
+    {
+        var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath)
+                       ?? throw new InvalidOperationException("Museum model was not found at " + ModelPath);
+        if (importer.addCollider && importer.importAnimation == false && importer.importCameras == false &&
+            importer.importLights == false)
+            return;
+        importer.addCollider = true;
+        importer.importAnimation = false;
+        importer.importCameras = false;
+        importer.importLights = false;
+        importer.SaveAndReimport();
+    }
+
+    private static void PlaceCrew(Transform setup, Transform museum)
+    {
+        Transform thief = setup.GetComponentInChildren<PlayerCarry>().transform;
+        Vector3 start = Find(museum, "Spawn_The Thief").position;
+        Vector3 inside = Find(museum, "Spawn_Patrol Officer").position;
+        Undo.RecordObject(thief, "Build Museum Map");
+        thief.position = start + Vector3.up * 0.05f;
+        Vector3 facing = Vector3.ProjectOnPlane(inside - start, Vector3.up);
+        float yaw = Mathf.Round(Quaternion.LookRotation(facing).eulerAngles.y / 90f) * 90f;
+        thief.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+        foreach (string name in Officers)
+        {
+            Transform officer = setup.Find(name);
+            if (!officer)
+                continue;
+            Undo.RecordObject(officer, "Build Museum Map");
+            Vector3 spawn = Find(museum, "Spawn_" + name).position;
+            officer.position = new Vector3(spawn.x, officer.position.y + spawn.y - setup.position.y, spawn.z);
+            var route = officer.GetComponent<PatrolRoute>();
+            if (!route)
+                route = Undo.AddComponent<PatrolRoute>(officer.gameObject);
+            route.points = museum.GetComponentsInChildren<Transform>(true)
+                .Where(child => child.name.StartsWith("Route_" + name + "_"))
+                .OrderBy(child => child.name)
+                .Select(child => child.position)
+                .ToArray();
+            route.speed = name == "Tactical Officer" ? 1.5f : 1.35f;
+            EditorUtility.SetDirty(route);
+        }
+    }
+
+    private static void PlaceProps(Transform setup, Transform museum)
+    {
+        foreach (CarryItem item in setup.GetComponentsInChildren<CarryItem>(true))
+        {
+            Transform spot = museum.GetComponentsInChildren<Transform>(true).FirstOrDefault(child => child.name == "Place_" + item.name);
+            if (!spot)
+                continue;
+            var shape = item.GetComponent<BoxCollider>();
+            Undo.RecordObject(item.transform, "Build Museum Map");
+            item.transform.rotation = Quaternion.identity;
+            Vector3 lift = Vector3.up * (shape.center.y - shape.size.y * 0.5f) * item.transform.lossyScale.y;
+            item.transform.position = spot.position - lift + Vector3.up * 0.01f;
+        }
+    }
+
+    private static void BuildKeycard(Transform setup, Transform museum)
+    {
+        Transform existing = setup.Cast<Transform>().FirstOrDefault(child => child.name == "Keycard" && child.GetComponent<CarryItem>());
+        if (existing)
+            Undo.DestroyObjectImmediate(existing.gameObject);
+
+        Transform mesh = Find(museum, "Keycard");
+        var card = new GameObject("Keycard");
+        Undo.RegisterCreatedObjectUndo(card, "Build Museum Map");
+        card.transform.SetParent(setup, false);
+        card.transform.position = mesh.position;
+        foreach (var collider in mesh.GetComponentsInChildren<Collider>(true))
+            UnityEngine.Object.DestroyImmediate(collider);
+        mesh.SetParent(card.transform, true);
+        Bounds bounds = mesh.GetComponent<Renderer>().bounds;
+        var shape = card.AddComponent<BoxCollider>();
+        shape.center = card.transform.InverseTransformPoint(bounds.center);
+        shape.size = Vector3.Max(bounds.size, new Vector3(0.02f, 0.008f, 0.02f));
+        card.AddComponent<Rigidbody>().mass = 0.05f;
+        card.AddComponent<CarryItem>();
+        card.AddComponent<Keycard>();
+        card.SetActive(false);
+    }
+
+    private static void BuildDoors(Transform museum)
+    {
+        foreach (Transform leaf in museum.GetComponentsInChildren<Transform>(true).Where(child => child.name.StartsWith("DoorLeaf_")).ToArray())
+        {
+            string[] parts = leaf.name.Split(new[] { '_' }, 3);
+            bool locked = parts[1] == "Key";
+            string label = parts[2];
+            var root = new GameObject("Door " + label);
+            root.transform.SetParent(leaf.parent, false);
+            root.transform.position = leaf.position;
+            var hinge = new GameObject("Hinge");
+            hinge.transform.SetParent(root.transform, false);
+            hinge.transform.position = leaf.position;
+            leaf.SetParent(hinge.transform, true);
+            var body = hinge.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+
+            var door = root.AddComponent<Door>();
+            door.hinge = hinge.transform;
+            door.requiresKeycard = locked;
+            door.closeAfter = locked ? 5f : 8f;
+            Transform reader = museum.GetComponentsInChildren<Transform>(true).FirstOrDefault(child => child.name == "Reader_" + label);
+            if (reader)
+            {
+                reader.SetParent(root.transform, true);
+                Transform lamp = reader.GetComponentsInChildren<Transform>(true).FirstOrDefault(child => child.name == "ReaderLight_" + label);
+                if (lamp)
+                    door.statusLight = lamp.GetComponent<Renderer>();
+            }
+        }
+    }
+
+    private static void ApplyGlass(Transform museum)
+    {
+        var glass = AssetDatabase.LoadAssetAtPath<Material>(GlassPath);
+        if (!glass)
+        {
+            glass = new Material(Shader.Find("Standard")) { name = "Museum Glass" };
+            glass.SetFloat("_Mode", 2f);
+            glass.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            glass.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            glass.SetInt("_ZWrite", 0);
+            glass.DisableKeyword("_ALPHATEST_ON");
+            glass.EnableKeyword("_ALPHABLEND_ON");
+            glass.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            glass.renderQueue = 3000;
+            glass.color = new Color(0.72f, 0.9f, 0.97f, 0.2f);
+            glass.SetFloat("_Glossiness", 0.92f);
+            AssetDatabase.CreateAsset(glass, GlassPath);
+        }
+
+        foreach (Renderer renderer in museum.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] slots = renderer.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] && slots[i].name.StartsWith("Museum-glass"))
+                {
+                    slots[i] = glass;
+                    changed = true;
+                }
+            }
+            if (changed)
+                renderer.sharedMaterials = slots;
+        }
+    }
+
+    private static Transform Find(Transform root, string name)
+    {
+        return root.GetComponentsInChildren<Transform>(true).FirstOrDefault(child => child.name == name)
+               ?? throw new InvalidOperationException(name + " was not found in " + root.name);
+    }
+}

@@ -528,6 +528,14 @@ public sealed class FirstPersonCrew : MonoBehaviour
             if (patrolIndex < 0)
                 return;
 
+            var plan = Body.GetComponentInParent<PatrolRoute>();
+            if (plan && plan.points.Length > 1)
+            {
+                speed = plan.speed;
+                route = plan.points;
+                return;
+            }
+
             float side = patrolIndex == 1 ? -1f : 1f;
             speed = 1.3f + patrolIndex * 0.12f;
             route = new[]
