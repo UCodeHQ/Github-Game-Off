@@ -209,17 +209,11 @@ public sealed class PlayerCarry : MonoBehaviour
             item.Attach(hand, FirstPerson);
         }
 
-        if (!slots[selected])
-        {
-            for (int i = 0; i < SlotCount; i++)
-            {
-                if (slots[i] && GunStats.IsGun(slots[i]))
-                {
-                    selected = i;
-                    break;
-                }
-            }
-        }
+        int issuedGun = System.Array.FindIndex(slots, item => item && item.Owner == newBody && GunStats.IsGun(item));
+        if (issuedGun >= 0)
+            selected = issuedGun;
+        else if (!slots[selected])
+            selected = Mathf.Max(0, System.Array.FindIndex(slots, item => item));
         Refresh();
     }
 

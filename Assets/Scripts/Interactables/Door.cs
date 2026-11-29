@@ -93,7 +93,7 @@ public class Door : InteractableBase
     private void Flash()
     {
         if (statusMaterial)
-            statusMaterial.color = new Color(1f, 0.15f, 0.1f);
+            Paint(new Color(1f, 0.15f, 0.1f));
         CancelInvoke(nameof(ResetStatus));
         Invoke(nameof(ResetStatus), 0.6f);
     }
@@ -107,7 +107,14 @@ public class Door : InteractableBase
     {
         if (!statusMaterial)
             return;
-        statusMaterial.color = !requiresKeycard || unlocked ? new Color(0.2f, 1f, 0.35f) : new Color(1f, 0.55f, 0.1f);
+        Paint(!requiresKeycard || unlocked ? new Color(0.2f, 1f, 0.35f) : new Color(1f, 0.55f, 0.1f));
+    }
+
+    private void Paint(Color color)
+    {
+        statusMaterial.color = color;
+        statusMaterial.EnableKeyword("_EMISSION");
+        statusMaterial.SetColor("_EmissionColor", color * 1.6f);
     }
 
     private void OnDestroy()

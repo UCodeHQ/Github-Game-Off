@@ -31,8 +31,8 @@ public static class MuseumMapBuilder
         PrefabUtility.UnpackPrefabInstance(museum, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
         Undo.RegisterCreatedObjectUndo(museum, "Build Museum Map");
         museum.name = "Museum";
-        museum.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-        museum.transform.localScale = Vector3.one;
+        museum.transform.localPosition = Vector3.zero;
+        museum.transform.rotation = Quaternion.Euler(0f, 180f, 0f) * museum.transform.rotation;
         Transform thiefSpawn = Find(museum.transform, "Spawn_The Thief");
         museum.transform.position -= new Vector3(thiefSpawn.position.x, 0f, thiefSpawn.position.z) - setup.transform.position;
         Physics.SyncTransforms();
@@ -59,10 +59,11 @@ public static class MuseumMapBuilder
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath)
                        ?? throw new InvalidOperationException("Museum model was not found at " + ModelPath);
-        if (importer.addCollider && importer.importAnimation == false && importer.importCameras == false &&
-            importer.importLights == false)
+        if (importer.addCollider && !importer.bakeAxisConversion && !importer.importAnimation && !importer.importCameras &&
+            !importer.importLights)
             return;
         importer.addCollider = true;
+        importer.bakeAxisConversion = false;
         importer.importAnimation = false;
         importer.importCameras = false;
         importer.importLights = false;
@@ -87,7 +88,10 @@ public static class MuseumMapBuilder
                 continue;
             Undo.RecordObject(officer, "Build Museum Map");
             Vector3 spawn = Find(museum, "Spawn_" + name).position;
-            officer.position = new Vector3(spawn.x, officer.position.y + spawn.y - setup.position.y, spawn.z);
+            officer.position = new Vector3(spawn.x, officer.position.y, spawn.z);
+            var skin = officer.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (skin)
+                officer.position += Vector3.up * (spawn.y - skin.bounds.min.y);
             var route = officer.GetComponent<PatrolRoute>();
             if (!route)
                 route = Undo.AddComponent<PatrolRoute>(officer.gameObject);
@@ -166,6 +170,11 @@ public static class MuseumMapBuilder
             if (reader)
             {
                 reader.SetParent(root.transform, true);
+                var target = reader.gameObject.AddComponent<BoxCollider>();
+                Bounds panel = reader.GetComponent<Renderer>().bounds;
+                target.center = reader.InverseTransformPoint(panel.center);
+                target.size = reader.InverseTransformVector(new Vector3(0.36f, 0.5f, 0.36f));
+                target.size = new Vector3(Mathf.Abs(target.size.x), Mathf.Abs(target.size.y), Mathf.Abs(target.size.z));
                 Transform lamp = reader.GetComponentsInChildren<Transform>(true).FirstOrDefault(child => child.name == "ReaderLight_" + label);
                 if (lamp)
                     door.statusLight = lamp.GetComponent<Renderer>();
