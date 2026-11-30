@@ -368,8 +368,8 @@ for i,(x,y,style) in enumerate(((-10,33,0),(-10,39,1),(12,34,2),(33,31,0),(55,25
                 s.cylinder((xx,0,1.18),0.08,0.065,p["brass"],16,0.10)
     place("Study cabinet %02d"%i,cabinet,(x,y),90 if x<0 else -90)
 marker("Parking Start",22.4,-19,-0.16)
-marker("Police Arrival A",5,-30,-0.16)
-marker("Police Arrival B",40,-30,-0.16)
+marker("Police Arrival A",-30,-44,-0.16)
+marker("Police Arrival B",75,-44,-0.16)
 marker("North Wing Restricted",9,21.2)
 marker("North Wing Far Corner",57,47)
 
