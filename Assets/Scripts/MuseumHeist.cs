@@ -11,6 +11,7 @@ public sealed class MuseumHeist : MonoBehaviour
     public Texture2D portrait;
     public Transform bag;
     public Transform van;
+    public Transform[] cargo;
     public Transform[] treasures;
     public Transform[] arrivals;
     public Door staffDoor;
@@ -50,6 +51,8 @@ public sealed class MuseumHeist : MonoBehaviour
         headRest = head.localRotation;
         armRest = arm.localRotation;
         parked = van.position;
+        foreach (var crate in cargo)
+            crate.gameObject.SetActive(false);
         Say("Over here, by the cart. Come talk to me before you head inside.");
     }
 
@@ -148,6 +151,8 @@ public sealed class MuseumHeist : MonoBehaviour
                 Say("Bring a painting or a small exhibit to the van. Aim at the van and press E to unload.");
             else
             {
+                for (int i = delivered; i < delivered + bagCount; i++)
+                    cargo[i].gameObject.SetActive(true);
                 delivered += bagCount;
                 bagCount = 0;
                 if (delivered == treasures.Length)

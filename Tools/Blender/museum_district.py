@@ -106,7 +106,12 @@ def vehicle(s, van=False, paint="teal"):
     length = 5.6 if van else 4.0
     s.box((0,0,0.77),(1.96,length,0.79),p[paint],taper=(0.95,0.97))
     if van:
-        s.box((0,-0.46,1.55),(1.91,4.27,1.10),p[paint],taper=(0.97,0.96))
+        s.box((0,-0.46,2.14),(1.91,4.45,0.13),p[paint])
+        s.box((0,0.40,1.62),(1.82,0.13,1.07),p["darksteel"])
+        for side in (-1,1):
+            s.box((side*0.91,-0.48,1.61),(0.105,4.4,1.08),p[paint])
+            s.box((side*0.97,-0.42,1.62),(0.018,3.36,0.13),p["brass"])
+            s.box((side*0.97,-0.42,1.40),(0.018,3.36,0.06),p["limestone"])
     s.box((0,length*0.20,1.38),(1.84,length*0.40,0.82),p["window"],taper=(0.86,0.75))
     s.box((0,length*0.19,1.81),(1.65,length*0.32,0.10),p[paint])
     for side in (-1,1):
@@ -118,12 +123,22 @@ def vehicle(s, van=False, paint="teal"):
         s.box((side*0.67,length/2,0.86),(0.42,0.07,0.20),p["lamp"])
         s.box((side*0.79,-length/2,0.86),(0.24,0.07,0.27),p["red"])
         if van:
-            s.box((side*0.46,-2.65,1.52),(0.83,0.08,0.87),p["teal"])
-            s.box((side*0.46,-2.70,1.60),(0.63,0.04,0.43),p["window"])
+            s.box((side*0.91,-3.00,1.55),(0.1,0.66,0.91),p["teal"])
+            s.box((side*0.915,-3.00,1.70),(0.115,0.49,0.39),p["window"])
     s.box((0,-length/2-0.04,0.56),(1.89,0.14,0.12),p["darksteel"])
     s.box((0,length/2+0.04,0.74),(0.79,0.1,0.23),p["darksteel"])
 
-place("Getaway Van",lambda s:vehicle(s,True),(15,-19,-0.20),180)
+van_model=place("Getaway Van",lambda s:vehicle(s,True),(15,-19,-0.20),180)
+def shipping_case(s):
+    s.box((0,0,0.16),(0.67,0.84,0.32),p["wood"])
+    for x in (-0.24,0.24):
+        s.box((x,0,0.17),(0.065,0.85,0.33),p["bronze"])
+    s.box((0,-0.425,0.17),(0.18,0.018,0.10),p["card"])
+
+for i,(x,y,z) in enumerate(((-0.42,-2.05,1.18),(0.42,-2.05,1.18),(-0.42,-2.05,1.52),
+                             (0.42,-2.05,1.52),(0,-1.10,1.18))):
+    crate=place("Van cargo "+str(i+1),shipping_case,(x,y,z))
+    crate.parent=van_model
 for i,(x,y) in enumerate([(-9.5,-22),(-0.5,-22),(8.5,-22),(38.5,-22),(56.5,-22),(-6.5,-37),(5.5,-37),(32.5,-37),(47.5,-37)]):
     place("Parked car %02d"%i,lambda s,k=i:vehicle(s,False,("brick","blue","steel","teal")[k%4]),(x,y,-0.2),180*(i%2))
 
@@ -172,8 +187,75 @@ for x in (10.1,34.9):
         place("Court Palm",plant,(x,y))
 for i,(x,y) in enumerate([(-7,26),(-7,35),(-7,42),(3.5,32),(3.5,38)]):
     place("Print room island %d"%i,(statue,sarcophagus,vase,bench,bench)[i],(x,y))
+def art_print(s,index):
+    style=index%3
+    back=("paintingB","teal","paintingA")[style]
+    s.box((0,0.03,1.85),(1.96,0.12,1.36),p["bronze"])
+    s.box((0,-0.043,1.85),(1.85,0.03,1.26),p["brass"])
+    s.box((0,-0.064,1.85),(1.78,0.025,1.19),p["limestone"])
+    s.box((0,-0.080,1.85),(1.60,0.018,1.04),p[back])
+    depth=-0.095
+    def paper(points,color):
+        nonlocal depth
+        depth-=0.002
+        verts=[(x,depth,1.85+z) for x,z in points]
+        s.polygon(verts,[tuple(range(len(verts)))],p[color])
+    def disc(x,z,r,color):
+        paper([(x+r*math.cos(i*math.tau/32),z+r*math.sin(i*math.tau/32)) for i in range(32)],color)
+    def strip(a,b,width,color):
+        dx,dz=b[0]-a[0],b[1]-a[1]
+        norm=math.hypot(dx,dz)
+        u,v=-dz*width/norm,dx*width/norm
+        paper([(a[0]-u,a[1]-v),(b[0]-u,b[1]-v),(b[0]+u,b[1]+v),(a[0]+u,a[1]+v)],color)
+    if style==1:
+        disc(-0.33,0.23,0.17,"brass")
+        paper([(-0.8,-0.10),(-0.65,0.06),(-0.46,-0.02),(-0.18,0.13),(0.10,-0.04),
+               (0.39,0.14),(0.8,-0.08),(0.8,-0.51),(-0.8,-0.51)],"paintingA")
+        for k in range(16):
+            x=-0.74+(k*0.37)%1.26
+            z=-0.41+(k%4)*0.068
+            strip((x,z),(x+0.12+(k%3)*0.05,z),0.006,"sandstone")
+        for x,z,sz in [(-0.25,-0.19,0.9),(0.37,-0.01,0.53)]:
+            paper([(x-0.22*sz,z),(x+0.24*sz,z),(x+0.12*sz,z-0.07*sz),(x-0.13*sz,z-0.07*sz)],"bronze")
+            strip((x,z),(x,z+0.40*sz),0.008,"darksteel")
+            paper([(x-0.02*sz,z+0.37*sz),(x-0.18*sz,z+0.045*sz),(x-0.02*sz,z+0.045*sz)],"limestone")
+            paper([(x+0.02*sz,z+0.3*sz),(x+0.17*sz,z+0.05*sz),(x+0.02*sz,z+0.05*sz)],"terracotta")
+    elif style==2 and index!=8:
+        disc(0.46,0.25,0.13,"limestone")
+        for x,z,w,color in [(-0.37,0.32,0.42,"teal"),(0.13,0.43,0.51,"slate" if "slate" in p else "stone"),
+                              (0.52,0.25,0.27,"darksteel")]:
+            paper([(x-w,-0.20),(x,z),(x+w,-0.20)],color)
+            paper([(x-w*0.30,z-(z+0.2)*0.30),(x,z),(x+w*0.31,z-(z+0.2)*0.31),(x+0.016,z-0.09)],"marble")
+        paper([(-0.8,-0.12),(-0.50,-0.24),(-0.29,-0.16),(0.10,-0.29),(0.8,-0.13),(0.8,-0.51),(-0.8,-0.51)],"teal")
+        for k in range(18):
+            x=-0.75+0.085*k
+            h=0.07+(k*7%13)*0.01
+            paper([(x-0.033,-0.40),(x,-0.40+h),(x+0.033,-0.40)],"darksteel")
+    else:
+        disc(-0.28,0.24,0.155,"brass")
+        for k in range(21):
+            x=-0.75+(k*0.271)%1.47
+            z=0.13+(k*0.073)%0.34
+            disc(x,z,0.008+(k%3)*0.002,"limestone")
+        for k in range(11):
+            x=-0.79+k*0.144
+            z=-0.24+((k*13+index)%7)*0.045
+            paper([(x,-0.38),(x,z),(x+0.115,z),(x+0.115,-0.38)],"darksteel")
+            for j in range(3):
+                strip((x+0.026+j*0.029,z-0.057),(x+0.026+j*0.029,z-0.033),0.005,"gold")
+        strip((-0.8,-0.22),(0.8,-0.22),0.018,"bronze")
+        for x in (-0.48,0.47):
+            strip((x,-0.42),(x,0.14),0.019,"darksteel")
+            for j in range(1,6):
+                strip((x,0.12),(x+j*0.058,-0.21),0.004,"limestone")
+                strip((x,0.12),(x-j*0.058,-0.21),0.004,"limestone")
+
 for i,x in enumerate((-8,-2.5,3.2,13,19,26,32,40,46,52)):
-    place("North print %02d"%i,lambda s,k=i:painting(s,("paintingA","paintingB","paintingC")[k%3]),(x,46.81))
+    place("North print %02d"%i,lambda s,k=i:art_print(s,k),(x,46.77))
+for i,x in enumerate((-8,-2.5,3.2,13,19,26,32,40,46,52)):
+    names=("CITY LIGHTS","HARBOR AT DUSK","ALPINE LAKE","MIDNIGHT SPAN","SOUTH WIND","MERIDIAN PEAKS",
+           "RIVER WALK","TWIN SAILS","THE NIGHT CROSSING","EAST BANK")
+    words("Catalog "+str(i),names[i],(x,46.76,1.02),0.105,"bronze")
 for i,(x,y) in enumerate(((40,24),(47,24),(53,32),(40,34),(52,40),(41,41))):
     place("Navigation collection %d"%i,(telescope,mammoth_tusks,orrery,wall_case,shelf,checkpoint_desk)[i],(x,y))
 for i,x in enumerate((40,45,52)):
@@ -208,6 +290,52 @@ for name,points in {
     marker("Spawn_"+name,*points[0])
     for i,(x,y) in enumerate(points):
         marker("Route_%s_%02d"%(name,i),x,y)
+detail=Shape()
+for x0,x1,y0,y1 in ((-12,9,21.2,47),(9,36,21.2,47),(36,57,21.2,47)):
+    for side in (x0+0.29,x1-0.29):
+        detail.box((side,(y0+y1)/2,0.026),(0.085,y1-y0-0.40,0.009),p["bronze"])
+    for y in (y0+0.30,y1-0.30):
+        detail.box(((x0+x1)/2,y,0.026),(x1-x0-0.48,0.085,0.009),p["bronze"])
+for i in range(64):
+    a,b=i*math.tau/64,(i+1)*math.tau/64
+    for radius,width,finish in ((4.7,0.15,"bronze"),(4.42,0.08,"teal"),(1.97,0.09,"bronze")):
+        verts=[(22.5+math.cos(t)*r,35+math.sin(t)*r,0.035) for t,r in ((a,radius-width),(a,radius),(b,radius),(b,radius-width))]
+        detail.polygon(verts,[(0,1,2,3)],p[finish])
+    if i%8==0:
+        for sign,color in ((-1,"bronze"),(1,"sandstone")):
+            verts=[(22.5+math.cos(t)*r,35+math.sin(t)*r,0.037) for t,r in ((a,2),(a+sign*0.11,2.7),(a,4.32))]
+            detail.polygon(verts,[(0,1,2)],p[color])
+for x in range(-10,57,4):
+    detail.box((x,46.77,2.0),(0.22,0.16,3.89),p["limestone"])
+    for z,w in ((0.28,0.40),(1.14,0.32),(3.84,0.48)):
+        detail.box((x,46.73,z),(w,0.25,0.15),p["sandstone"])
+for z,h,d,col in ((0.15,0.11,0.09,"bronze"),(1.12,0.06,0.10,"brass"),(3.82,0.12,0.18,"limestone"),(4.02,0.10,0.27,"sandstone")):
+    detail.box((22.5,46.84,z),(68.8,d,h),p[col])
+for y in (22.1,30.7,38.3,46.1):
+    detail.box((22.5,y,4.07),(68.6,0.17,0.16),p["sandstone"])
+for x in (9.5,15,22.5,30,35.5):
+    detail.box((x,34.2,4.08),(0.15,25.1,0.15),p["limestone"])
+detail.box((22.5,-0.18,4.73),(44.9,0.45,0.76),p["limestone"])
+detail.box((22.5,-0.47,4.51),(45.2,0.28,0.15),p["sandstone"])
+for x in range(1,45,2):
+    detail.box((x,-0.5,4.77),(0.39,0.30,0.4),p["bronze"])
+detail.build("Cornices and court mosaic",parent=holder("Props"))
+
+for i,(x,y,style) in enumerate(((-10,33,0),(-10,39,1),(12,34,2),(33,31,0),(55,25,1),(55,34,2))):
+    def cabinet(s,k=style):
+        case(s,1.55,0.76,0.85,0.78)
+        for j in range(3):
+            xx=(j-1)*0.38
+            s.cylinder((xx,0,0.88),0.14,0.06,p["limestone"],16)
+            if k==0:
+                s.ball((xx,0,1.14),0.17,p[("ruby","gem","brass")[j]],8,5,(0.65,0.75,1.2))
+            elif k==1:
+                s.ball((xx,0,1.15),0.17,p["bone"],12,8,(0.85,0.55,1.1))
+                s.cylinder((xx,0,0.92),0.035,0.20,p["bronze"],8)
+            else:
+                s.cylinder((xx,0,0.94),0.12,0.24,p["terracotta"],16,0.08)
+                s.cylinder((xx,0,1.18),0.08,0.065,p["brass"],16,0.10)
+    place("Study cabinet %02d"%i,cabinet,(x,y),90 if x<0 else -90)
 marker("Parking Start",22.4,-19,-0.16)
 marker("Police Arrival A",5,-30,-0.16)
 marker("Police Arrival B",40,-30,-0.16)
@@ -274,7 +402,12 @@ for side in (-1,1):
 
 place("Janitor cart",shelf,(24.1,-16.4,-0.2))
 place("Courier duffel",duffel_stack,(20.8,-16.55,-0.18))
-words("Van badge","MERIDIAN  /  ART TRANSPORT",(15,-16.28,1.30),0.12,"limestone",180)
+words("Van badge","MERIDIAN   ART   TRANSPORT",(15,-16.18,0.80),0.13,"limestone",180)
+badge=bpy.data.objects["Van badge"]
+bpy.context.view_layer.update()
+badge_world=badge.matrix_world.copy()
+badge.parent=van_model
+badge.matrix_world=badge_world
 
 bpy.context.view_layer.update()
 portrait_camera=bpy.data.cameras.new("Portrait")

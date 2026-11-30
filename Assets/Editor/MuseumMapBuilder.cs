@@ -216,6 +216,13 @@ public static class MuseumMapBuilder
         heist.head = Find(heist.janitor, "Janitor Head");
         heist.arm = Find(heist.janitor, "Janitor Sleeve 1");
         heist.van = Find(museum, "Getaway Van");
+        heist.cargo = Enumerable.Range(1, 5).Select(i => Find(heist.van, "Van cargo " + i)).ToArray();
+        foreach (var shape in heist.van.GetComponentsInChildren<Collider>())
+            UnityEngine.Object.DestroyImmediate(shape);
+        var vanShape = heist.van.gameObject.AddComponent<BoxCollider>();
+        var vanBounds = heist.van.GetComponent<MeshFilter>().sharedMesh.bounds;
+        vanShape.center = vanBounds.center;
+        vanShape.size = vanBounds.size;
         heist.staffDoor = Find(museum, "Door Staff Entry").GetComponent<Door>();
         heist.arrivals = new[] {Find(museum, "Police Arrival A"), Find(museum, "Police Arrival B")};
         heist.restrictedMin = Find(museum, "North Wing Restricted").position;
