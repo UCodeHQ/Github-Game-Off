@@ -234,7 +234,7 @@ public static class MuseumMapBuilder
         foreach (var mesh in museum.GetComponentsInChildren<MeshFilter>())
         {
             if (!mesh.sharedMesh || mesh.GetComponentInParent<Door>() || mesh.name.StartsWith("City block") ||
-                mesh.name.StartsWith("North print") || mesh.transform.IsChildOf(heist.janitor))
+                mesh.name.StartsWith("North print"))
                 continue;
             nav.Add(new NavMeshBuildSource {shape = NavMeshBuildSourceShape.Mesh, sourceObject = mesh.sharedMesh,
                 transform = mesh.transform.localToWorldMatrix});
