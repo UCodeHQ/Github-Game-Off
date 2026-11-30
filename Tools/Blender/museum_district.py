@@ -222,7 +222,7 @@ def art_print(s,index):
             paper([(x+0.02*sz,z+0.3*sz),(x+0.17*sz,z+0.05*sz),(x+0.02*sz,z+0.05*sz)],"terracotta")
     elif style==2 and index!=8:
         disc(0.46,0.25,0.13,"limestone")
-        for x,z,w,color in [(-0.37,0.32,0.42,"teal"),(0.13,0.43,0.51,"slate" if "slate" in p else "stone"),
+        for x,z,w,color in [(-0.37,0.32,0.42,"teal"),(0.13,0.43,0.51,"stone"),
                               (0.52,0.25,0.27,"darksteel")]:
             paper([(x-w,-0.20),(x,z),(x+w,-0.20)],color)
             paper([(x-w*0.30,z-(z+0.2)*0.30),(x,z),(x+w*0.31,z-(z+0.2)*0.31),(x+0.016,z-0.09)],"marble")
@@ -255,14 +255,14 @@ for i,x in enumerate((-8,-2.5,3.2,13,19,26,32,40,46,52)):
 for i,x in enumerate((-8,-2.5,3.2,13,19,26,32,40,46,52)):
     names=("CITY LIGHTS","HARBOR AT DUSK","ALPINE LAKE","MIDNIGHT SPAN","SOUTH WIND","MERIDIAN PEAKS",
            "RIVER WALK","TWIN SAILS","THE NIGHT CROSSING","EAST BANK")
-    words("Catalog "+str(i),names[i],(x,46.76,1.02),0.105,"bronze")
+    words("Catalog "+str(i),names[i],(x,46.66,1.00),0.105,"limestone")
 for i,(x,y) in enumerate(((40,24),(47,24),(53,32),(40,34),(52,40),(41,41))):
     place("Navigation collection %d"%i,(telescope,mammoth_tusks,orrery,wall_case,shelf,checkpoint_desk)[i],(x,y))
 for i,x in enumerate((40,45,52)):
     place("Restoration stool %d"%i,chair,(x,44))
     place("Restoration bench %d"%i,gun_table,(x,45))
 for x,name in ((-2,"PRINT ROOM"),(22.5,"MERIDIAN COURT"),(46,"CONSERVATION")):
-    words("Wing title "+name,name,(x,46.81,3.12),0.47,"bronze")
+    words("Wing title "+name,name,(x,46.55,3.12),0.47,"bronze")
 words("Navigation title","NAVIGATION",(46.3,35.84,3.08),0.53,"bronze")
 for x,y,title in ((21.0,7.81,"FOSSIL HALL"),(29.3,10.81,"HISTORY"),(42.1,15.83,"SECURITY")):
     words("Room title "+title,title,(x,y,3.27),0.33,"bronze")
@@ -290,6 +290,37 @@ for name,points in {
     marker("Spawn_"+name,*points[0])
     for i,(x,y) in enumerate(points):
         marker("Route_%s_%02d"%(name,i),x,y)
+signs=Shape()
+for x,y,title,subtitle in ((18.4,7.77,"COLLECTIONS  /  NORTH","Fossil Hall     -     Meridian Court"),
+                           (23.45,21.00,"NORTH WING","Print Room  /  Court  /  Navigation"),
+                           (34.0,21.00,"NORTH WING","Navigation Gallery  /  Conservation")):
+    signs.box((x,y,3.48),(3.36,0.09,0.62),p["teal"])
+    words("Direction "+title,title,(x,y-0.065,3.58),0.21,"limestone")
+    words("Direction detail "+subtitle,subtitle,(x,y-0.067,3.33),0.097,"limestone")
+for x in (-12.20,57.20):
+    side=-1 if x<0 else 1
+    for y in (23.5,32.5,38.5,43.5):
+        signs.box((x,y,2.20),(0.12,3.2,2.20),p["bronze"])
+        signs.box((x+side*0.082,y,2.20),(0.065,3.00,1.98),p["window"])
+        for dy in (-0.75,0,0.75):
+            signs.box((x+side*0.13,y+dy,2.20),(0.05,0.06,2.02),p["limestone"])
+        signs.box((x+side*0.12,y,1.12),(0.28,3.56,0.13),p["limestone"])
+    signs.box((x,34.1,4.20),(0.46,26.3,0.28),p["limestone"])
+for x in (-10,-4,2,8,14,20,26,32,38,44,50,55):
+    signs.box((x,47.20,2.29),(2.65,0.14,2.36),p["bronze"])
+    signs.box((x,47.30,2.29),(2.48,0.08,2.16),p["window"])
+    signs.box((x,47.37,2.29),(0.08,0.06,2.21),p["limestone"])
+signs.build("Gallery signs and annex windows",parent=holder("Props"))
+
+def inlay(shape,points,color):
+    count=len(points)
+    bottom=[(x,y,z-0.012) for x,y,z in points]
+    faces=[tuple(range(count)),tuple(reversed(range(count,count*2)))]
+    for i in range(count):
+        j=(i+1)%count
+        faces.append((i,j,j+count,i+count))
+    shape.polygon(points+bottom,faces,p[color])
+
 detail=Shape()
 for x0,x1,y0,y1 in ((-12,9,21.2,47),(9,36,21.2,47),(36,57,21.2,47)):
     for side in (x0+0.29,x1-0.29):
@@ -300,12 +331,12 @@ for i in range(64):
     a,b=i*math.tau/64,(i+1)*math.tau/64
     for radius,width,finish in ((4.7,0.15,"bronze"),(4.42,0.08,"teal"),(1.97,0.09,"bronze")):
         verts=[(22.5+math.cos(t)*r,35+math.sin(t)*r,0.035) for t,r in ((a,radius-width),(a,radius),(b,radius),(b,radius-width))]
-        detail.polygon(verts,[(0,1,2,3)],p[finish])
+        inlay(detail,verts,finish)
     if i%8==0:
         for sign,color in ((-1,"bronze"),(1,"sandstone")):
             verts=[(22.5+math.cos(t)*r,35+math.sin(t)*r,0.037) for t,r in ((a,2),(a+sign*0.11,2.7),(a,4.32))]
-            detail.polygon(verts,[(0,1,2)],p[color])
-for x in range(-10,57,4):
+            inlay(detail,verts,color)
+for x in (-11.4,-5.3,0.35,6.9,10.8,16.1,29.0,34.6,37.7,43.1,49.1,55.4):
     detail.box((x,46.77,2.0),(0.22,0.16,3.89),p["limestone"])
     for z,w in ((0.28,0.40),(1.14,0.32),(3.84,0.48)):
         detail.box((x,46.73,z),(w,0.25,0.15),p["sandstone"])

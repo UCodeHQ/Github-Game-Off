@@ -134,7 +134,7 @@ public sealed class MuseumHeist : MonoBehaviour
             {
                 HasBag = true;
                 bag.gameObject.SetActive(false);
-                Say("Take my two-slot duffel and staff pass. My pass opens the east staff door. The prints and small exhibits are in the north wing.");
+                Say("My duffel holds two. Take my pass for the east staff door, or go through the lobby to the north wing. Stay out of the guards' sight.");
             }
             else
                 Say(Objective());
@@ -223,7 +223,7 @@ public sealed class MuseumHeist : MonoBehaviour
         title.normal.textColor = new Color(0.95f, 0.80f, 0.49f);
         GUI.Label(new Rect(101f, panel.y + 5f, panelWidth - 90f, 20f), "JANITOR", title);
         GUI.Label(new Rect(101f, panel.y + 25f, panelWidth - 92f, 52f), Time.time < sayingUntil ? line : Objective(), label);
-        string status = Finished ? (Alarm ? "GETAWAY" : "GHOST RUN") : Alarm ? "ALARM  /  WAVE " + Wave : "UNDETECTED";
+        string status = Finished ? (Alarm ? "GETAWAY" : "GHOST RUN") : Alarm ? (Wave == 0 ? "ALARM  /  POLICE EN ROUTE" : "ALARM  /  WAVE " + Wave) : "UNDETECTED";
         Panel(new Rect(18f, 16f, 237f, 54f), new Color(0.035f, 0.11f, 0.12f, 0.94f));
         GUI.Label(new Rect(30f, 19f, 216f, 21f), status, title);
         GUI.Label(new Rect(30f, 41f, 216f, 25f), $"Duffel  {bagCount}/{Capacity}     Van  {delivered}/{treasures.Length}", label);
@@ -233,7 +233,57 @@ public sealed class MuseumHeist : MonoBehaviour
             string verb = aimed == van ? "Unload duffel" : aimed == janitor ? "Talk to Janitor" : "Bag " + Titles[index];
             GUI.Box(new Rect(width / 2f - 110f, height / 2f + 46f, 220f, 26f), "E   " + verb);
         }
+        if (HasBag && !Finished)
+        {
+            GUI.Label(new Rect(266f, 22f, 175f, 24f), "TAB   Janitor's floor plan", title);
+            if (Keyboard.current != null && Keyboard.current.tabKey.isPressed)
+                DrawMap(width, height, label, title);
+        }
         GUI.matrix = previous;
+    }
+
+    private void DrawMap(float width, float height, GUIStyle label, GUIStyle title)
+    {
+        float unit = Mathf.Min((width - 68f) / 72f, (height - 180f) / 78f, 5.8f);
+        float x = (width - 69f * unit) * 0.5f;
+        float y = (height - 71f * unit) * 0.5f;
+        Vector2 Point(float east, float north) => new Vector2(x + (east + 12f) * unit, y + (47f - north) * unit);
+        void Room(float west, float south, float east, float north, string name, Color finish)
+        {
+            var a = Point(west, north);
+            var rect = new Rect(a.x, a.y, (east - west) * unit - 1f, (north - south) * unit - 1f);
+            Panel(rect, finish);
+            var text = new GUIStyle(label) {alignment = TextAnchor.MiddleCenter, fontSize = 11};
+            GUI.Label(rect, name, text);
+        }
+        Color gallery = new Color(0.18f, 0.33f, 0.34f);
+        Color hall = new Color(0.28f, 0.34f, 0.29f);
+        Panel(new Rect(x - 16f, y - 44f, 69f * unit + 32f, 71f * unit + 101f), new Color(0.035f, 0.09f, 0.10f, 0.98f));
+        GUI.Label(new Rect(x, y - 33f, 69f * unit, 25f), "JANITOR'S FLOOR PLAN                            N  ↑", title);
+        Room(-12, 21.2f, 9, 47, "Print Room", gallery);
+        Room(9, 21.2f, 36, 47, "Meridian Court", hall);
+        Room(36, 36, 57, 47, "Conservation", gallery);
+        Room(36, 21.2f, 57, 36, "Navigation", gallery);
+        Room(0, 0, 14.3f, 21.2f, "West\nHistory", hall);
+        Room(14.3f, 8, 28.9f, 21.2f, "Fossil Hall", hall);
+        Room(14.3f, 0, 25.6f, 8, "Lobby", gallery);
+        Room(28.9f, 11, 45.1f, 21.2f, "East Hall", hall);
+        Room(25.6f, 0, 45.1f, 11, "East galleries\n& service rooms", gallery);
+        Room(0, -24f, 45, -3, "Visitor parking", hall);
+        void Dot(Vector3 world, Color color, float radius)
+        {
+            var at = Point(world.x - restrictedMin.x + 9f, world.z - restrictedMin.z + 21.2f);
+            Panel(new Rect(at.x - radius, at.y - radius, 2f * radius, 2f * radius), color);
+        }
+        var gold = new Color(1f, 0.79f, 0.34f);
+        var blue = new Color(0.36f, 0.79f, 1f);
+        foreach (Transform item in treasures)
+            if (item.gameObject.activeSelf)
+                Dot(item.position, gold, 3.5f);
+        Dot(van.position, blue, 4.5f);
+        Dot(transform.position, Color.white, 3f);
+        GUI.Label(new Rect(x, y + 71f * unit + 4f, 69f * unit, 22f), "Gold = exhibit     Blue = van     White = you", label);
+        GUI.Label(new Rect(x, y + 71f * unit + 27f, 69f * unit, 25f), "E  Collect or unload     Q  Swap     Release TAB to close", title);
     }
 
     private static void Panel(Rect rect, Color tint)
