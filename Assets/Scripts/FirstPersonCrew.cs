@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.AI;
 
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(10)]
@@ -38,6 +39,13 @@ public sealed class FirstPersonCrew : MonoBehaviour
     private bool defeated;
     private Texture2D fillTexture;
 
+    private MuseumHeist heist;
+    private Transform reserve;
+    private CarryItem spareGun;
+    private CarryItem spareCard;
+    private int reinforcements;
+    private Door[] doors;
+
     public Health CurrentHealth => current?.Health;
 
     private void Start()
@@ -70,6 +78,15 @@ public sealed class FirstPersonCrew : MonoBehaviour
         player.FirstPerson = true;
         foreach (Crew member in crew)
             Watch(member);
+        heist = GetComponent<MuseumHeist>();
+        if (heist)
+        {
+            var officer = crew.First(member => member.Body.name == "Patrol Officer");
+            reserve = Instantiate(officer.Body, crewRoot);
+            reserve.name = "Police reserve";
+            reserve.gameObject.SetActive(false);
+            doors = FindObjectsByType<Door>(FindObjectsSortMode.None);
+        }
         IssueGear();
         Activate(current);
         swap = new InputAction("Swap Character", InputActionType.Button, "<Keyboard>/q");
@@ -97,13 +114,39 @@ public sealed class FirstPersonCrew : MonoBehaviour
         };
     }
 
+    public void Gunshot()
+    {
+        if (heist)
+            heist.RaiseAlarm();
+    }
+
+    public void SendOfficer(Vector3 spawn)
+    {
+        if (!reserve)
+            return;
+        var body = Instantiate(reserve, crewRoot);
+        body.name = "Response Officer " + (++reinforcements);
+        body.gameObject.SetActive(true);
+        var skin = body.GetComponentInChildren<SkinnedMeshRenderer>();
+        body.position += spawn - new Vector3(body.position.x, skin.bounds.min.y - 0.05f, body.position.z);
+        var member = new Crew(skin, spawn + Vector3.up * 0.05f, crewRoot.rotation, crewRoot, 0);
+        member.Gun = Issue(member, spareGun);
+        Issue(member, spareCard);
+        Watch(member);
+        member.Hostile = true;
+        member.NextShot = Time.time + 1.2f;
+        crew = crew.Append(member).ToArray();
+    }
+
     private void Alert(Crew victim)
     {
+        if (heist)
+            heist.RaiseAlarm();
         foreach (Crew member in crew)
         {
             if (member == current || member.Dead || !member.Gun || member.Hostile)
                 continue;
-            if (member != victim && Vector3.Distance(member.Feet, victim.Feet) > 16f)
+            if (!heist && member != victim && Vector3.Distance(member.Feet, victim.Feet) > 16f)
                 continue;
             member.Hostile = true;
             member.NextShot = Time.time + (member == victim ? 0.45f : 0.9f);
@@ -123,6 +166,8 @@ public sealed class FirstPersonCrew : MonoBehaviour
     {
         CarryItem[] stock = crewRoot.GetComponentsInChildren<CarryItem>(true);
         CarryItem keycard = System.Array.Find(stock, item => item.IsKeycard) ?? BuildKeycard();
+        spareGun = System.Array.Find(stock, item => item.name == "Pistol");
+        spareCard = keycard;
         foreach (Crew member in crew)
         {
             if (member == current)
@@ -196,9 +241,29 @@ public sealed class FirstPersonCrew : MonoBehaviour
         {
             if (member == current || member == switchingTo || member.Dead)
                 continue;
+            if (heist && member.Gun)
+            {
+                if (!heist.Alarm)
+                {
+                    bool seen = heist.Suspicious(current.Gun) && member.Sees(transform, transform.position + Vector3.up * chest);
+                    member.Suspicion = Mathf.Clamp01(member.Suspicion + Time.deltaTime * (seen ? 0.85f : -0.65f));
+                    if (member.Suspicion >= 1f)
+                        heist.RaiseAlarm();
+                }
+                if (heist.Alarm && !member.Hostile)
+                {
+                    member.Hostile = true;
+                    member.NextShot = Time.time + 0.75f;
+                }
+            }
             if (member.Hostile)
             {
-                member.Fight(transform.position, Time.deltaTime);
+                Vector3 next = heist ? member.Pursue(transform.position) : transform.position;
+                if (heist)
+                    foreach (var door in doors)
+                        if (Vector3.SqrMagnitude(door.hinge.position - member.Feet) < 3.4f)
+                            door.Open(member.Feet);
+                member.Fight(transform.position, next, Time.deltaTime);
                 Shoot(member, transform.position + Vector3.up * chest);
             }
             else
@@ -408,12 +473,33 @@ public sealed class FirstPersonCrew : MonoBehaviour
     private void OnGUI()
     {
         DrawHealth();
+        if (heist && crew != null && !defeated && !heist.Finished)
+            DrawAlerts();
         if (target == null || player.ChangingCharacter)
             return;
         float remaining = readyAt - Time.unscaledTime;
         string hint = remaining > 0f ? $"Swap ready in {remaining:F1}s" : $"Q  Take over {target.Body.name}";
         var rect = new Rect((Screen.width - 220f) * 0.5f, Screen.height * 0.5f + 16f, 220f, 26f);
         GUI.Box(rect, hint);
+    }
+
+    private void DrawAlerts()
+    {
+        var style = new GUIStyle(GUI.skin.box) {alignment = TextAnchor.MiddleCenter, fontSize = 20, fontStyle = FontStyle.Bold};
+        foreach (var guard in crew)
+        {
+            if (guard == current || guard.Dead || (!guard.Hostile && guard.Suspicion <= 0f))
+                continue;
+            if ((guard.Feet - transform.position).sqrMagnitude > 32f * 32f ||
+                !guard.Sees(transform, view.transform.position, false))
+                continue;
+            var point = view.WorldToScreenPoint(guard.Eye + Vector3.up * 0.42f);
+            if (point.z <= 0f)
+                continue;
+            bool alert = guard.Hostile;
+            style.normal.textColor = alert ? new Color(1f, 0.45f, 0.30f) : new Color(1f, 0.82f, 0.32f);
+            GUI.Box(new Rect(point.x - 17f, Screen.height - point.y - 27f, 34f, 33f), alert ? "!" : "?", style);
+        }
     }
 
     private void DrawHealth()
@@ -482,6 +568,12 @@ public sealed class FirstPersonCrew : MonoBehaviour
         public CarryItem Gun { get; set; }
         public bool Hostile { get; set; }
         public float NextShot { get; set; }
+        public float Suspicion { get; set; }
+        private readonly NavMeshPath path = new();
+        private Vector3[] corners;
+        private int corner;
+        private float nextPath;
+        private Vector3 lastGoal;
         public bool Dead => Health.Dead;
         public Vector3 Eye => Feet + Vector3.up * (EyeHeight - 0.12f);
         private float fallen;
@@ -599,7 +691,37 @@ public sealed class FirstPersonCrew : MonoBehaviour
             Pose(Mathf.Sin(stride) * walking, Mathf.Cos(stride) * walking, 0f);
         }
 
-        public void Fight(Vector3 enemy, float elapsed)
+        public bool Sees(Transform player, Vector3 point, bool cone = true)
+        {
+            Vector3 sight = point - Eye;
+            if (cone && (sight.sqrMagnitude > 18f * 18f || Vector3.Angle(heading * Vector3.forward, sight) > 54f))
+                return false;
+            return Physics.Raycast(Eye, sight.normalized, out var hit, sight.magnitude + 0.4f, Physics.AllLayers,
+                QueryTriggerInteraction.Ignore) && hit.transform.IsChildOf(player);
+        }
+
+        public Vector3 Pursue(Vector3 goal)
+        {
+            if (Time.time >= nextPath || (goal - lastGoal).sqrMagnitude > 4f)
+            {
+                nextPath = Time.time + 0.7f;
+                lastGoal = goal;
+                corners = null;
+                if (NavMesh.SamplePosition(Feet, out var start, 1.4f, NavMesh.AllAreas) &&
+                    NavMesh.SamplePosition(goal, out var end, 1.8f, NavMesh.AllAreas) &&
+                    NavMesh.CalculatePath(start.position, end.position, NavMesh.AllAreas, path))
+                {
+                    corners = path.corners;
+                    corner = 1;
+                }
+            }
+            while (corners != null && corner < corners.Length &&
+                   Vector3.ProjectOnPlane(corners[corner] - Feet, Vector3.up).sqrMagnitude < 0.16f)
+                corner++;
+            return corners != null && corner < corners.Length ? corners[corner] : goal;
+        }
+
+        public void Fight(Vector3 enemy, Vector3 next, float elapsed)
         {
             if (elapsed <= 0f)
                 return;
@@ -609,8 +731,8 @@ public sealed class FirstPersonCrew : MonoBehaviour
             if (distance > 0.01f)
             {
                 heading = Quaternion.RotateTowards(heading, Quaternion.LookRotation(flat), 360f * elapsed);
-                if (distance > 9f)
-                    step = flat / distance * (speed * 1.25f * elapsed);
+                if (distance > 9f || Vector3.ProjectOnPlane(next - enemy, Vector3.up).sqrMagnitude > 0.5f)
+                    step = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(next - Feet, Vector3.up), speed * 1.65f * elapsed);
                 else if (distance < 2.4f)
                     step = -flat / distance * (speed * 0.8f * elapsed);
             }

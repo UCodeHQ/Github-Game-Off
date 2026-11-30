@@ -99,11 +99,14 @@ public sealed class PlayerCarry : MonoBehaviour
             }
         }
 
+        if (closest.collider && TryGetComponent<MuseumHeist>(out var heist) && heist.Use(closest.transform))
+            return;
+
         var door = closest.collider ? closest.collider.GetComponentInParent<Door>() : null;
         if (door)
         {
             if (!door.Use(this))
-                Notify("Keycard required");
+                Notify(door.staffEntry ? "Janitor has the staff pass" : "Keycard required");
             return;
         }
 

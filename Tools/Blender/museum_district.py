@@ -1,0 +1,324 @@
+import random
+
+rng = random.Random(214)
+p = PALETTE
+p.update({
+    "limestone": material("limestone", (0.86, 0.79, 0.64), 0.66),
+    "bronze": material("bronze", (0.43, 0.27, 0.13), 0.32, 0.62),
+    "teal": material("enamel", (0.08, 0.34, 0.35), 0.32),
+    "asphalt": material("asphalt", (0.21, 0.23, 0.26)),
+    "window": material("city-glass", (0.27, 0.44, 0.52), 0.24, 0.3),
+    "brick": material("brick", (0.57, 0.32, 0.24)),
+    "uniform": material("workwear", (0.13, 0.42, 0.45)),
+    "skin": material("skin", (0.72, 0.48, 0.34)),
+    "hair": material("salt-and-pepper", (0.34, 0.32, 0.28)),
+})
+
+
+def words(name, text, pos, size, color="brass", angle=0):
+    font = bpy.data.curves.new(name, "FONT")
+    font.body = text
+    font.align_x = "CENTER"
+    font.align_y = "CENTER"
+    font.size = size
+    font.extrude = 0.006
+    font.materials.append(p[color])
+    obj = bpy.data.objects.new(name, font)
+    group("Museum").objects.link(obj)
+    obj.parent = holder("Props")
+    obj.location = pos
+    obj.rotation_euler = (math.pi / 2, 0, math.radians(angle))
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    obj.select_set(False)
+
+
+ground = Shape()
+ground.span((-57, -49, -0.55), (98, 77, -0.21), p["asphalt"])
+ground.span((-22, -12, -0.21), (65, 55, -0.07), p["plaza"])
+for low, high in [((-57,-49,-0.22),(-56.6,77,1.2)), ((97.6,-49,-0.22),(98,77,1.2)),
+                  ((-57,-49,-0.22),(98,-48.6,1.2)), ((-57,76.6,-0.22),(98,77,1.2))]:
+    ground.span(low, high, p["limestone"])
+ground.build("City ground and boundary", parent=holder("Shell"))
+
+lot = Shape()
+for y in (-37, -22):
+    for x in range(-14, 63, 3):
+        if 18 <= x <= 27:
+            continue
+        lot.box((x, y, -0.202), (0.12, 5.7, 0.012), p["white"])
+        lot.box((x + 1.44, y - 2.8, -0.204), (2.96, 0.11, 0.012), p["white"])
+for y in range(-34, -11, 2):
+    lot.box((22.4, y, -0.20), (3.4, 0.48, 0.016), p["limestone"])
+for x in range(-44, 90, 6):
+    lot.box((x, -44, -0.20), (2.8, 0.12, 0.014), p["brass"])
+lot.build("Visitor parking and crosswalk", parent=holder("Shell"))
+
+front = Shape()
+for x in (3, 7.6, 12.2, 16.8, 28, 32.6, 37.2, 41.8):
+    for z, r, height, top in [(0,0.62,0.22,0.62),(0.22,0.55,0.22,0.41),(0.44,0.40,4.25,0.34),
+                              (4.69,0.36,0.16,0.49),(4.85,0.5,0.22,0.55)]:
+        front.cylinder((x,-2.4,z), r, height, p["limestone"], 24, top)
+    for i in range(14):
+        a = i * math.tau / 14
+        front.cylinder((x + 0.36 * math.cos(a), -2.4 + 0.36 * math.sin(a), 0.49),
+                       0.034, 4.1, p["sandstone"], 8, 0.022)
+for z, h, width, depth, color in [(5.05,0.23,44,3.6,"limestone"), (5.28,0.78,43.6,3.35,"teal"),
+                                   (6.06,0.24,44.3,3.68,"limestone")]:
+    front.box((22.4,-1.5,z+h/2), (width,depth,h), p[color])
+front.polygon([(10,-3.28,6.29),(34.8,-3.28,6.29),(22.4,-3.28,9.0),
+               (10,-0.1,6.29),(34.8,-0.1,6.29),(22.4,-0.1,9)],
+              [(0,1,2),(3,5,4),(0,3,4,1),(1,4,5,2),(2,5,3,0)],p["limestone"])
+for x in (4,10,16,29,35,41):
+    front.box((x,-0.18,2.25),(3.4,0.11,2.6),p["bronze"])
+    front.box((x,-0.26,2.25),(3.16,0.08,2.38),p["window"])
+    for dx in (-0.78,0,0.78):
+        front.box((x+dx,-0.32,2.25),(0.055,0.07,2.4),p["brass"])
+    front.box((x,-0.32,2.42),(3.2,0.07,0.06),p["brass"])
+for x in (13.4,31.4):
+    front.box((x,-3.35,3.48),(1.32,0.065,3.22),p["teal"])
+    for i in range(5):
+        front.box((x,-3.39,2.12+i*0.13),(1.12-i*0.17,0.018,0.04),p["brass"])
+front.build("Columned portico and pediment", parent=holder("Shell"))
+words("Facade letters","M E R I D I A N    M U S E U M",(22.4,-3.21,5.67),0.67,"limestone")
+words("Founding date","M C M X X I V",(22.4,-3.30,6.93),0.38,"bronze")
+for x in (13.4,31.4):
+    words("Banner crest","M",(x,-3.41,3.8),0.78,"limestone")
+
+def street_tree(s):
+    s.cylinder((0,0,0),1.0,0.38,p["limestone"],20)
+    s.cylinder((0,0,0.38),0.16,2.4,p["wood"],12,0.10)
+    for dx,dy,dz,r in [(0,0,3.3,1.22),(-0.65,0.06,2.85,0.86),(0.59,-0.1,3.0,0.94),(0.1,0.38,3.86,0.73)]:
+        s.ball((dx,dy,dz),r,p["leaf" if dx < 0.2 else "green"],12,7)
+
+def lamp_post(s):
+    s.cylinder((0,0,0),0.24,0.22,p["darksteel"],12)
+    s.cylinder((0,0,0.2),0.09,4.5,p["teal"],12,0.06)
+    s.box((0,0,4.76),(0.66,0.55,0.22),p["lamp"])
+    s.box((0,0,4.94),(0.8,0.65,0.14),p["bronze"])
+
+for i,x in enumerate((-15,-5,6,37,48,60)):
+    place("Plane tree %02d"%i,street_tree,(x,-7,-0.025))
+    place("Parking lantern %02d"%i,lamp_post,(x,-12.7,-0.2))
+
+def vehicle(s, van=False, paint="teal"):
+    length = 5.6 if van else 4.0
+    s.box((0,0,0.77),(1.96,length,0.79),p[paint],taper=(0.95,0.97))
+    if van:
+        s.box((0,-0.46,1.55),(1.91,4.27,1.10),p[paint],taper=(0.97,0.96))
+    s.box((0,length*0.20,1.38),(1.84,length*0.40,0.82),p["window"],taper=(0.86,0.75))
+    s.box((0,length*0.19,1.81),(1.65,length*0.32,0.10),p[paint])
+    for side in (-1,1):
+        for end in (-1,1):
+            x = side * 0.98
+            y = end * length * 0.31
+            s.cylinder((x-0.11,y,0.41),0.39,0.22,p["black"],20,axis="X")
+            s.cylinder((x+(0.125 if side==1 else -0.14),y,0.41),0.20,0.02,p["steel"],16,axis="X")
+        s.box((side*0.67,length/2,0.86),(0.42,0.07,0.20),p["lamp"])
+        s.box((side*0.79,-length/2,0.86),(0.24,0.07,0.27),p["red"])
+        if van:
+            s.box((side*0.46,-2.65,1.52),(0.83,0.08,0.87),p["teal"])
+            s.box((side*0.46,-2.70,1.60),(0.63,0.04,0.43),p["window"])
+    s.box((0,-length/2-0.04,0.56),(1.89,0.14,0.12),p["darksteel"])
+    s.box((0,length/2+0.04,0.74),(0.79,0.1,0.23),p["darksteel"])
+
+place("Getaway Van",lambda s:vehicle(s,True),(15,-19,-0.20),180)
+for i,(x,y) in enumerate([(-9.5,-22),(-0.5,-22),(8.5,-22),(38.5,-22),(56.5,-22),(-6.5,-37),(5.5,-37),(32.5,-37),(47.5,-37)]):
+    place("Parked car %02d"%i,lambda s,k=i:vehicle(s,False,("brick","blue","steel","teal")[k%4]),(x,y,-0.2),180*(i%2))
+
+for i,(x,y) in enumerate([(x,66) for x in range(-45,90,13)]+[(x,-58) for x in range(-45,90,15)]+[(-46,y) for y in range(-29,61,14)]+[(87,y) for y in range(-30,61,16)]):
+    s=Shape()
+    w,d,h=rng.uniform(7,12),rng.uniform(6,10),rng.randrange(4,11)*2.7
+    finish=p[("brick","concrete","limestone","stone")[i%4]]
+    s.box((0,0,h/2),(w,d,h),finish)
+    for floor in range(1,int(h/2.7)+1):
+        z=floor*2.7-1.3
+        for side in (-1,1):
+            for col in range(4):
+                xx=w*((col+0.5)/4-0.5)
+                s.box((xx,side*(d/2+0.05),z),(1.23,0.12,1.6),p["window" if (col+floor+i)%6 else "sandstone"])
+            for col in range(3):
+                yy=d*((col+0.5)/3-0.5)
+                s.box((side*(w/2+0.05),yy,z),(0.12,1.2,1.5),p["window"])
+        if floor%3==0:
+            s.box((0,0,z+1.14),(w+0.23,d+0.23,0.16),p["limestone"])
+    s.box((0,0,h+0.10),(w+0.4,d+0.4,0.22),p["darksteel"])
+    s.box((0.5,0,h+0.85),(w*0.42,d*0.48,1.52),finish)
+    obj=s.build("City block %02d"%i,parent=holder("Shell"))
+    obj.location=(x,y,-0.2)
+
+def orrery(s):
+    pedestal(s,2.6,2.6,0.54,"limestone")
+    s.cylinder((0,0,0.54),0.32,0.76,p["bronze"],24,0.18)
+    s.ball((0,0,1.85),0.39,p["gold"],24,14)
+    for ring in range(3):
+        tilt = Matrix.Rotation(0.36+ring*0.67,4,"X") @ Matrix.Rotation(ring*0.92,4,"Y")
+        for i in range(48):
+            a,b = i*math.tau/48,(i+1)*math.tau/48
+            def point(t,r,z):
+                v=tilt @ Vector((math.cos(t)*r,math.sin(t)*r,z))
+                return (v.x,v.y,v.z+1.85)
+            s.polygon([point(t,1.12+ring*0.13,z) for t,z in [(a,-0.035),(b,-0.035),(b,0.035),(a,0.035)]],
+                      [(0,1,2,3),(3,2,1,0)],p["brass"])
+        s.ball(point(0.8+ring,1.12+ring*0.13,0),0.13,p[("blue","ruby","gem")[ring]],16,8)
+
+place("Meridian Orrery",orrery,(22.5,35))
+for x in (13,32):
+    for y in (30.5,36,43.5):
+        place("Court Seat",bench,(x,y),90)
+for x in (10.1,34.9):
+    for y in (23,34,45):
+        place("Court Palm",plant,(x,y))
+for i,(x,y) in enumerate([(-7,26),(-7,35),(-7,42),(3.5,32),(3.5,38)]):
+    place("Print room island %d"%i,(statue,sarcophagus,vase,bench,bench)[i],(x,y))
+for i,x in enumerate((-8,-2.5,3.2,13,19,26,32,40,46,52)):
+    place("North print %02d"%i,lambda s,k=i:painting(s,("paintingA","paintingB","paintingC")[k%3]),(x,46.81))
+for i,(x,y) in enumerate(((40,24),(47,24),(53,32),(40,34),(52,40),(41,41))):
+    place("Navigation collection %d"%i,(telescope,mammoth_tusks,orrery,wall_case,shelf,checkpoint_desk)[i],(x,y))
+for i,x in enumerate((40,45,52)):
+    place("Restoration stool %d"%i,chair,(x,44))
+    place("Restoration bench %d"%i,gun_table,(x,45))
+for x,name in ((-2,"PRINT ROOM"),(22.5,"MERIDIAN COURT"),(46,"CONSERVATION")):
+    words("Wing title "+name,name,(x,46.81,3.12),0.47,"bronze")
+words("Navigation title","NAVIGATION",(46.3,35.84,3.08),0.53,"bronze")
+for x,y,title in ((21.0,7.81,"FOSSIL HALL"),(29.3,10.81,"HISTORY"),(42.1,15.83,"SECURITY")):
+    words("Room title "+title,title,(x,y,3.27),0.33,"bronze")
+for name,x,y in (("Moon Dial",48.2,31.3),("Amber Figurine",2.6,26.8)):
+    place(name+" stand",lambda s:pedestal(s,0.88,0.85,1.03,"limestone"),(x,y))
+    def treasure(s, dial=name=="Moon Dial"):
+        if dial:
+            s.cylinder((0,0,0),0.25,0.09,p["bronze"],32)
+            s.ball((0,0,0.24),0.19,p["gem"],20,12)
+            for i in range(12):
+                a=i*math.tau/12
+                s.ball((math.cos(a)*0.21,math.sin(a)*0.21,0.095),0.023,p["gold"],8,5)
+        else:
+            s.cylinder((0,0,0),0.20,0.075,p["bronze"],20)
+            s.ball((0,0,0.23),0.19,p["brass"],16,9,(0.7,0.72,1.15))
+            s.ball((0,-0.03,0.47),0.12,p["gold"],16,9)
+            for side in (-1,1):
+                s.cylinder((side*0.075,0,0.53),0.06,0.1,p["gold"],8,0.008)
+    place(name,treasure,(x,y,1.05))
+
+for name,points in {
+    "Court Officer":[(29,27),(29,42),(16,42),(16,27)],
+    "Collection Officer":[(5.8,25.2),(5.8,42.5),(-4.8,42.5),(-4.8,28.2)],
+}.items():
+    marker("Spawn_"+name,*points[0])
+    for i,(x,y) in enumerate(points):
+        marker("Route_%s_%02d"%(name,i),x,y)
+marker("Parking Start",22.4,-19,-0.16)
+marker("Police Arrival A",5,-30,-0.16)
+marker("Police Arrival B",40,-30,-0.16)
+marker("North Wing Restricted",9,21.2)
+marker("North Wing Far Corner",57,47)
+
+janitor = bpy.data.objects.new("Janitor", None)
+group("Museum").objects.link(janitor)
+janitor.parent = holder("Props")
+janitor.location = (22.4,-16.7,-0.20)
+
+def joint(name,parent,position,draw):
+    shape = Shape()
+    draw(shape)
+    obj = shape.build("Janitor "+name,parent=parent)
+    obj.location = position
+    return obj
+
+def coveralls(s):
+    s.ball((0,0,0.21),0.33,p["uniform"],18,11,(0.88,0.62,1.16))
+    s.box((0,-0.02,-0.015),(0.46,0.32,0.10),p["darksteel"])
+    s.box((0,-0.183,-0.016),(0.115,0.034,0.076),p["brass"])
+    s.box((0.12,-0.167,0.26),(0.13,0.035,0.116),p["teal"])
+    s.box((0.12,-0.193,0.286),(0.096,0.014,0.033),p["card"])
+    for z in (0.14,0.24,0.34):
+        s.ball((0,-0.208,z),0.014,p["brass"],8,5)
+    s.cylinder((0,0,0.41),0.105,0.13,p["skin"],16)
+
+def face(s):
+    s.ball((0,0,0.115),0.215,p["skin"],24,16,(0.93,0.86,1.13))
+    for side in (-1,1):
+        s.ball((side*0.187,0,0.11),0.05,p["skin"],12,8,(0.66,0.8,1.22))
+        s.ball((side*0.078,-0.159,0.15),0.05,p["hair"],14,8,(1.13,0.38,0.59))
+        s.ball((side*0.078,-0.175,0.142),0.032,p["white"],12,8,(1.05,0.42,0.63))
+        s.ball((side*0.076,-0.188,0.141),0.017,p["black"],12,8)
+        s.box((side*0.075,-0.177,0.194),(0.094,0.024,0.016),p["hair"])
+    s.ball((0,-0.185,0.102),0.046,p["skin"],14,8,(0.81,1.02,1.14))
+    for side in (-1,1):
+        s.ball((side*0.035,-0.172,0.055),0.045,p["hair"],12,6,(1.05,0.56,0.47))
+    s.ball((0,-0.151,0.021),0.033,p["bronze"],12,6,(1.28,0.65,0.34))
+    s.ball((0,0.005,0.255),0.216,p["teal"],24,12,(0.96,0.90,0.54))
+    s.ball((0,-0.155,0.235),0.17,p["uniform"],18,8,(1.1,0.74,0.15))
+    s.box((0,-0.168,0.283),(0.084,0.026,0.041),p["brass"])
+
+torso=joint("Chest",janitor,(0,0,0.93),coveralls)
+head=joint("Head",torso,(0,0,0.49),face)
+for side in (-1,1):
+    def leg(s):
+        s.cylinder((0,0,-0.38),0.098,0.40,p["fabric"],14,0.128)
+    thigh=joint("Thigh "+str(side),janitor,(side*0.132,0,0.93),leg)
+    def shin(s):
+        s.cylinder((0,0,-0.38),0.08,0.39,p["fabric"],14,0.099)
+        s.ball((0,-0.051,-0.43),0.13,p["darksteel"],16,9,(0.79,1.42,0.69))
+    joint("Shin "+str(side),thigh,(0,0,-0.39),shin)
+    def sleeve(s):
+        s.ball((0,0,-0.11),0.13,p["uniform"],14,8,(0.88,0.89,1.56))
+    upper=joint("Sleeve "+str(side),torso,(side*0.26,0,0.32),sleeve)
+    def lower(s):
+        s.cylinder((0,0,-0.21),0.066,0.22,p["uniform"],14,0.09)
+        s.ball((0,-0.008,-0.276),0.076,p["skin"],14,8,(0.8,0.72,1.2))
+    wrist=joint("Hand "+str(side),upper,(0,0,-0.26),lower)
+    upper.rotation_euler.x=-0.13 if side==1 else -0.28
+    wrist.rotation_euler.x=-0.28 if side==1 else -0.56
+
+place("Janitor cart",shelf,(24.1,-16.4,-0.2))
+place("Courier duffel",duffel_stack,(20.8,-16.55,-0.18))
+words("Van badge","MERIDIAN  /  ART TRANSPORT",(15,-16.28,1.30),0.12,"limestone",180)
+
+bpy.context.view_layer.update()
+portrait_camera=bpy.data.cameras.new("Portrait")
+portrait=bpy.data.objects.new("Portrait",portrait_camera)
+scene.collection.objects.link(portrait)
+focus=head.matrix_world @ Vector((0,0,0.11))
+portrait.location=focus+Vector((-0.16,-1.6,0.025))
+portrait.rotation_euler=(focus-portrait.location).to_track_quat("-Z","Y").to_euler()
+portrait_camera.type="ORTHO"
+portrait_camera.ortho_scale=0.77
+scene.camera=portrait
+scene.render.engine="CYCLES"
+scene.cycles.device="CPU"
+scene.cycles.samples=48
+scene.cycles.use_denoising=True
+lamps=[]
+for offset,energy,size in [((-1.3,-2,2.2),160,2.6),((1.4,-1.3,0.5),78,1.7),((0.4,1,1.4),180,1.6)]:
+    bulb=bpy.data.lights.new("Portrait lamp","AREA")
+    lamp=bpy.data.objects.new("Portrait lamp",bulb)
+    scene.collection.objects.link(lamp)
+    lamp.location=focus+Vector(offset)
+    lamp.rotation_euler=(focus-lamp.location).to_track_quat("-Z","Y").to_euler()
+    bulb.energy=energy
+    bulb.shape="DISK"
+    bulb.size=size
+    lamps.append(lamp)
+scene.display.shading.light="STUDIO"
+scene.display.shading.color_type="MATERIAL"
+scene.display.shading.show_shadows=True
+scene.display.shading.show_cavity=True
+scene.display.shading.cavity_type="WORLD"
+scene.render.resolution_x=232
+scene.render.resolution_y=232
+scene.render.resolution_percentage=100
+scene.render.film_transparent=True
+scene.render.image_settings.file_format="PNG"
+scene.render.image_settings.color_mode="RGBA"
+scene.render.filepath=os.path.join(os.path.dirname(EXPORT),"Janitor.png")
+portrait_parts = set(janitor.children_recursive) | {janitor}
+for obj in group("Museum").all_objects:
+    obj.hide_render = obj not in portrait_parts
+bpy.ops.render.render(write_still=True)
+for obj in group("Museum").all_objects:
+    obj.hide_render=False
+for lamp in lamps:
+    bpy.data.objects.remove(lamp,do_unlink=True)
+bpy.data.objects.remove(portrait,do_unlink=True)

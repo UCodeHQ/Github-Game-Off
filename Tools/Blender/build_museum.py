@@ -271,7 +271,7 @@ ROOMS = [
 
 WALLS = [
     ("South", (0.0, 0.0), (45.1, 0.0), [(21.4, 23.4, "double")]),
-    ("North", (0.0, 21.2), (45.1, 21.2), []),
+    ("North", (0.0, 21.2), (45.1, 21.2), [(5.0, 8.0, "arch"), (22.0, 25.0, "arch"), (32.0, 35.0, "arch")]),
     ("West", (0.0, 0.0), (0.0, 21.2), []),
     ("East", (45.1, 0.0), (45.1, 21.2), []),
     ("West Gallery", (14.3, 0.0), (14.3, 21.2), [(2.0, 4.0, "arch"), (13.0, 15.5, "arch")]),
@@ -286,6 +286,23 @@ WALLS = [
     ("Security West", (38.2, 16.0), (38.2, 21.2), []),
     ("Security South", (38.2, 16.0), (45.1, 16.0), [(41.0, 42.6, "key:Security")]),
 ]
+
+ROOMS.extend([
+    ("Print Room", -12, 9, 21.2, 47, "wood"),
+    ("Meridian Court", 9, 36, 21.2, 47, "marble"),
+    ("Navigation Gallery", 36, 57, 21.2, 36, "sandstone"),
+    ("Conservation Studio", 36, 57, 36, 47, "tile"),
+])
+WALLS.extend([
+    ("Annex West", (-12, 21.2), (-12, 47), []),
+    ("Annex North", (-12, 47), (57, 47), []),
+    ("Annex East", (57, 21.2), (57, 47), [(27, 29, "key:Staff Entry")]),
+    ("West Return", (-12, 21.2), (0, 21.2), []),
+    ("East Return", (45.1, 21.2), (57, 21.2), []),
+    ("Print Colonnade", (9, 21.2), (9, 47), [(25, 29, "arch"), (39, 43, "arch")]),
+    ("East Colonnade", (36, 21.2), (36, 47), [(25, 29, "arch"), (39, 43, "arch")]),
+    ("Studio", (36, 36), (57, 36), [(47, 50, "arch")]),
+])
 
 shell = Shape()
 for name, x0, x1, y0, y1, finish in ROOMS:
@@ -358,6 +375,7 @@ for x0, x1, y0, y1 in ((SKYLIGHT[0], SKYLIGHT[1], SKYLIGHT[2] - 0.2, SKYLIGHT[2]
 for i in range(1, 4):
     x = SKYLIGHT[0] + (SKYLIGHT[1] - SKYLIGHT[0]) * i / 4
     ceiling.span((x - 0.05, SKYLIGHT[2], WALL_HEIGHT + 0.6), (x + 0.05, SKYLIGHT[3], WALL_HEIGHT + 0.7), PALETTE["trim"])
+ceiling.span((-12.12, 21.2, WALL_HEIGHT), (57.12, 47.12, WALL_HEIGHT + 0.22), PALETTE["ceiling"])
 ceiling.build("Museum Ceiling", (0.0, 0.0, 0.0), holder("Shell"))
 
 glass_roof = Shape()
@@ -370,6 +388,7 @@ LIGHT_ZONES = [
     (39.1, 45.1, 4.4, 11.0), (39.1, 45.1, 0.0, 4.4), (32.7, 39.1, 0.0, 4.4), (28.9, 38.2, 11.0, 21.2),
     (38.2, 45.1, 11.0, 16.0), (38.2, 45.1, 16.0, 21.2),
 ]
+LIGHT_ZONES.extend([(-12, 9, 21.2, 47), (9, 36, 21.2, 47), (36, 57, 21.2, 47)])
 lamps = Shape()
 count = 0
 for x0, x1, y0, y1 in LIGHT_ZONES:
@@ -762,7 +781,16 @@ def statue(shape):
 
 def painting(shape, art):
     shape.span((-0.75, 0.0, 1.3), (0.75, 0.06, 2.4), PALETTE["brass"])
-    shape.span((-0.65, -0.01, 1.4), (0.65, 0.0, 2.3), PALETTE[art])
+    shape.span((-0.65, -0.02, 1.4), (0.65, 0.0, 2.3), PALETTE[art])
+    colors = {"paintingA": ("brass", "paintingC", "blue"), "paintingB": ("gold", "terracotta", "paintingA"), "paintingC": ("marble", "blue", "green")}
+    sun, ridge, shadow = colors[art]
+    shape.cylinder((0.27, -0.036, 2.06), 0.13, 0.012, PALETTE[sun], 32, axis="Y")
+    for row, color in enumerate((ridge, shadow)):
+        y = -0.048 - row * 0.014
+        line = [(-0.64, 1.58), (-0.41, 1.90), (-0.23, 1.78), (0.03, 2.03), (0.34, 1.77), (0.64, 1.90)]
+        points = [(x, y, z - row * (0.12 + 0.06 * math.sin(i))) for i, (x, z) in enumerate(line)]
+        for a, b in zip(points, points[1:]):
+            shape.polygon([a, b, (b[0], y, 1.41), (a[0], y, 1.41)], [(0, 1, 2, 3), (3, 2, 1, 0)], PALETTE[color])
 
 
 def bench(shape):
@@ -939,6 +967,10 @@ props = {
 for name, (x, y, z) in props.items():
     marker("Place_" + name, x, y, z)
 
+district = os.path.join(ROOT, "museum_district.py")
+with open(district, encoding="utf-8") as source:
+    exec(compile(source.read(), district, "exec"))
+bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=BLEND)
 os.makedirs(os.path.dirname(EXPORT), exist_ok=True)
 for item in bpy.context.view_layer.objects:

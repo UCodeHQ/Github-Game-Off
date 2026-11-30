@@ -9,7 +9,12 @@ public class Door : InteractableBase
     public float closeAfter = 6f;
     public Renderer statusLight;
 
+    public Door otherLeaf;
+    public bool staffEntry;
+
+    private Vector3 closedArm;
     private Quaternion closedRotation;
+    private Rigidbody body;
     private float angle;
     private float targetAngle;
     private float closeAt;
@@ -22,7 +27,10 @@ public class Door : InteractableBase
     {
         if (!hinge)
             hinge = transform;
-        closedRotation = hinge.localRotation;
+        closedRotation = hinge.rotation;
+        body = hinge.GetComponent<Rigidbody>();
+        var panel = hinge.GetComponentInChildren<Renderer>();
+        closedArm = panel ? Vector3.ProjectOnPlane(panel.bounds.center - hinge.position, Vector3.up) : Vector3.right * 0.5f;
         if (statusLight)
             statusMaterial = statusLight.material;
         SetStatus(false);
@@ -30,64 +38,74 @@ public class Door : InteractableBase
 
     public bool Use(PlayerCarry carry)
     {
-        if (requiresKeycard && (!carry || !carry.HasKeycard))
+        bool staffPass = staffEntry && carry && carry.TryGetComponent<MuseumHeist>(out var heist) && heist.HasBag;
+        if (requiresKeycard && !staffPass && (!carry || !carry.HasKeycard))
         {
             Flash();
             return false;
         }
-        Open(carry ? carry.transform.position : hinge.position - hinge.forward);
+        Vector3 from = carry ? carry.transform.position : hinge.position - hinge.forward;
+        Open(from);
+        if (otherLeaf)
+            otherLeaf.Open(from);
         return true;
     }
 
     public void Open(Vector3 from)
     {
-        if (!open)
+        if (Mathf.Abs(angle) < 0.5f && !open)
         {
-            Vector3 arm = ClosedCenter() - hinge.position;
-            arm.y = 0f;
-            Vector3 away = Vector3.ProjectOnPlane(ClosedCenter() - from, Vector3.up);
-            Vector3 swing = Quaternion.AngleAxis(openAngle, hinge.up) * arm - arm;
-            targetAngle = Vector3.Dot(swing, away) >= 0f ? openAngle : -openAngle;
+            Vector3 away = hinge.position + closedArm - from;
+            targetAngle = Vector3.Dot(Vector3.Cross(Vector3.up, closedArm), away) >= 0f ? openAngle : -openAngle;
         }
         open = true;
         closeAt = Time.time + closeAfter;
         SetStatus(true);
     }
 
-    private Vector3 ClosedCenter()
+    private bool Occupied()
     {
-        Quaternion now = hinge.localRotation;
-        hinge.localRotation = closedRotation;
-        Renderer[] parts = hinge.GetComponentsInChildren<Renderer>();
-        Vector3 center = hinge.position;
-        if (parts.Length > 0)
-        {
-            Bounds bounds = parts[0].bounds;
-            foreach (Renderer part in parts)
-                bounds.Encapsulate(part.bounds);
-            center = bounds.center;
-        }
-        hinge.localRotation = now;
-        return center;
+        Vector3 center = hinge.position + closedArm + Vector3.up;
+        foreach (Collider nearby in Physics.OverlapSphere(center, closedArm.magnitude + 0.68f, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+            if (nearby is CharacterController)
+                return true;
+        return false;
     }
 
     public override void Interact()
     {
-        Open(hinge.position - hinge.forward);
+        Use(null);
     }
 
-    private void Update()
+    private void FixedUpdate()
     {
         if (open && Time.time >= closeAt)
         {
-            open = false;
-            SetStatus(false);
+            if (Occupied() || (otherLeaf && otherLeaf.Occupied()))
+                closeAt = Time.time + 0.4f;
+            else
+            {
+                open = false;
+                SetStatus(false);
+            }
         }
         float goal = open ? targetAngle : 0f;
         if (Mathf.Approximately(angle, goal))
             return;
-        angle = Mathf.MoveTowards(angle, goal, swingSpeed * Time.deltaTime);
-        hinge.localRotation = closedRotation * Quaternion.Euler(0f, angle, 0f);
+        if (!open && Occupied())
+        {
+            open = true;
+            closeAt = Time.time + 0.5f;
+            SetStatus(true);
+            return;
+        }
+        angle = Mathf.MoveTowards(angle, goal, swingSpeed * Time.fixedDeltaTime);
+        float eased = Mathf.SmoothStep(0f, openAngle, Mathf.Abs(angle) / openAngle) * Mathf.Sign(angle);
+        Quaternion rotation = Quaternion.AngleAxis(eased, Vector3.up) * closedRotation;
+        if (body)
+            body.MoveRotation(rotation);
+        else
+            hinge.rotation = rotation;
     }
 
     private void Flash()

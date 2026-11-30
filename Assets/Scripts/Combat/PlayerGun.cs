@@ -69,6 +69,7 @@ public sealed class PlayerGun : MonoBehaviour
             return;
         }
 
+        GetComponent<FirstPersonCrew>()?.Gunshot();
         rounds[gun] = left - 1;
         nextShot = Time.time + stats.Interval;
         Transform view = carry.view;

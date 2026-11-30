@@ -4,6 +4,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.AI;
+using System.Collections.Generic;
 
 public static class MuseumMapBuilder
 {
@@ -11,7 +13,7 @@ public static class MuseumMapBuilder
     private const string ModelPath = "Assets/Models/Museum/Museum.fbx";
     private const string GlassPath = "Assets/Models/Museum/Museum Glass.mat";
     private const string SetupName = "Heist Crew and Props";
-    private static readonly string[] Officers = { "Patrol Officer", "Traffic Officer", "Tactical Officer" };
+    private static readonly string[] Officers = { "Patrol Officer", "Traffic Officer", "Tactical Officer", "Court Officer", "Collection Officer" };
 
     [MenuItem("MuseumShift/Build Museum Map")]
     public static void Build()
@@ -50,6 +52,7 @@ public static class MuseumMapBuilder
         BuildDoors(museum.transform);
         ApplyGlass(museum.transform);
         LightInterior(setup.transform, museum.transform);
+        BuildHeist(setup.transform, museum.transform);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -74,7 +77,7 @@ public static class MuseumMapBuilder
     private static void PlaceCrew(Transform setup, Transform museum)
     {
         Transform thief = setup.GetComponentInChildren<PlayerCarry>().transform;
-        Vector3 start = Find(museum, "Spawn_The Thief").position;
+        Vector3 start = Find(museum, "Parking Start").position;
         Vector3 inside = Find(museum, "Spawn_Patrol Officer").position;
         Undo.RecordObject(thief, "Build Museum Map");
         thief.position = start + Vector3.up * 0.05f;
@@ -86,7 +89,12 @@ public static class MuseumMapBuilder
         {
             Transform officer = setup.Find(name);
             if (!officer)
-                continue;
+            {
+                var source = setup.Find(name == "Court Officer" ? "Patrol Officer" : "Traffic Officer");
+                officer = UnityEngine.Object.Instantiate(source, setup);
+                officer.name = name;
+                Undo.RegisterCreatedObjectUndo(officer.gameObject, "Place officer");
+            }
             Undo.RecordObject(officer, "Build Museum Map");
             Vector3 spawn = Find(museum, "Spawn_" + name).position;
             officer.position = new Vector3(spawn.x, officer.position.y, spawn.z);
@@ -154,17 +162,26 @@ public static class MuseumMapBuilder
             string label = parts[2];
             var root = new GameObject("Door " + label);
             root.transform.SetParent(leaf.parent, false);
-            root.transform.position = leaf.position;
+            root.transform.SetPositionAndRotation(leaf.position, Quaternion.identity);
             var hinge = new GameObject("Hinge");
             hinge.transform.SetParent(root.transform, false);
             hinge.transform.position = leaf.position;
             leaf.SetParent(hinge.transform, true);
+            foreach (var mesh in leaf.GetComponentsInChildren<MeshCollider>())
+                UnityEngine.Object.DestroyImmediate(mesh);
+            var panel = leaf.gameObject.AddComponent<BoxCollider>();
+            var bounds = leaf.GetComponent<MeshFilter>().sharedMesh.bounds;
+            panel.center = bounds.center;
+            panel.size = bounds.size;
             var body = hinge.AddComponent<Rigidbody>();
+            body.interpolation = RigidbodyInterpolation.Interpolate;
             body.isKinematic = true;
             body.useGravity = false;
 
             var door = root.AddComponent<Door>();
             door.hinge = hinge.transform;
+            door.openAngle = 90f;
+            door.staffEntry = label == "Staff Entry";
             door.requiresKeycard = locked;
             door.closeAfter = locked ? 5f : 8f;
             Transform reader = museum.GetComponentsInChildren<Transform>(true).FirstOrDefault(child => child.name == "Reader_" + label);
@@ -172,8 +189,8 @@ public static class MuseumMapBuilder
             {
                 reader.SetParent(root.transform, true);
                 var target = reader.gameObject.AddComponent<BoxCollider>();
-                Bounds panel = reader.GetComponent<Renderer>().bounds;
-                target.center = reader.InverseTransformPoint(panel.center);
+                Bounds readerBounds = reader.GetComponent<Renderer>().bounds;
+                target.center = reader.InverseTransformPoint(readerBounds.center);
                 target.size = reader.InverseTransformVector(new Vector3(0.36f, 0.5f, 0.36f));
                 target.size = new Vector3(Mathf.Abs(target.size.x), Mathf.Abs(target.size.y), Mathf.Abs(target.size.z));
                 Transform lamp = reader.GetComponentsInChildren<Transform>(true).FirstOrDefault(child => child.name == "ReaderLight_" + label);
@@ -181,6 +198,84 @@ public static class MuseumMapBuilder
                     door.statusLight = lamp.GetComponent<Renderer>();
             }
         }
+    }
+
+    private static void BuildHeist(Transform setup, Transform museum)
+    {
+        Door left = Find(museum, "Door Entrance Left").GetComponent<Door>();
+        Door right = Find(museum, "Door Entrance Right").GetComponent<Door>();
+        left.otherLeaf = right;
+        right.otherLeaf = left;
+
+        var player = setup.GetComponentInChildren<PlayerCarry>();
+        var heist = player.GetComponent<MuseumHeist>();
+        if (!heist)
+            heist = Undo.AddComponent<MuseumHeist>(player.gameObject);
+        heist.portrait = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/Museum/Janitor.png");
+        heist.janitor = Find(museum, "Janitor");
+        heist.head = Find(heist.janitor, "Janitor Head");
+        heist.arm = Find(heist.janitor, "Janitor Sleeve 1");
+        heist.van = Find(museum, "Getaway Van");
+        heist.staffDoor = Find(museum, "Door Staff Entry").GetComponent<Door>();
+        heist.arrivals = new[] {Find(museum, "Police Arrival A"), Find(museum, "Police Arrival B")};
+        heist.restrictedMin = Find(museum, "North Wing Restricted").position;
+        heist.restrictedMax = Find(museum, "North Wing Far Corner").position;
+        heist.treasures = new[] {"North print 01", "North print 05", "North print 08", "Moon Dial", "Amber Figurine"}
+            .Select(name => Find(museum, name)).ToArray();
+        heist.bag = Find(museum, "Courier duffel");
+        var nav = new List<NavMeshBuildSource>();
+        foreach (var mesh in museum.GetComponentsInChildren<MeshFilter>())
+        {
+            if (!mesh.sharedMesh || mesh.GetComponentInParent<Door>() || mesh.name.StartsWith("City block") ||
+                mesh.name.StartsWith("North print") || mesh.transform.IsChildOf(heist.janitor))
+                continue;
+            nav.Add(new NavMeshBuildSource {shape = NavMeshBuildSourceShape.Mesh, sourceObject = mesh.sharedMesh,
+                transform = mesh.transform.localToWorldMatrix});
+        }
+        var settings = NavMesh.GetSettingsByID(0);
+        settings.agentRadius = 0.38f;
+        settings.agentClimb = 0.24f;
+        settings.overrideVoxelSize = true;
+        settings.voxelSize = 0.085f;
+        var data = NavMeshBuilder.BuildNavMeshData(settings, nav, new Bounds(museum.position + new Vector3(22f, 0f, 1f),
+            new Vector3(180f, 6f, 170f)), Vector3.zero, Quaternion.identity);
+        if (!data)
+            throw new InvalidOperationException("Could not bake museum routes.");
+        const string path = "Assets/Models/Museum/Police Routes.asset";
+        var saved = AssetDatabase.LoadAssetAtPath<NavMeshData>(path);
+        if (saved)
+        {
+            EditorUtility.CopySerialized(data, saved);
+            UnityEngine.Object.DestroyImmediate(data);
+            EditorUtility.SetDirty(saved);
+        }
+        else
+        {
+            saved = data;
+            AssetDatabase.CreateAsset(saved, path);
+        }
+        heist.routes = saved;
+        EditorUtility.SetDirty(heist);
+        foreach (var mesh in museum.GetComponentsInChildren<Renderer>().Where(mesh => mesh.name == "Security Desk"))
+            {
+                var slots = mesh.sharedMaterials;
+                for (int i = 0; i < slots.Length; i++)
+                    if (slots[i] && slots[i].name == "Museum-screen")
+                    {
+                        const string screenPath = "Assets/Models/Museum/Monitor.mat";
+                        var screen = AssetDatabase.LoadAssetAtPath<Material>(screenPath);
+                        if (!screen)
+                        {
+                            screen = new Material(slots[i]);
+                            screen.EnableKeyword("_EMISSION");
+                            screen.SetColor("_EmissionColor", new Color(0.08f, 0.56f, 0.82f));
+                            AssetDatabase.CreateAsset(screen, screenPath);
+                        }
+                        slots[i] = screen;
+                    }
+                mesh.sharedMaterials = slots;
+            }
+        AssetDatabase.SaveAssets();
     }
 
     private static void ApplyGlass(Transform museum)
