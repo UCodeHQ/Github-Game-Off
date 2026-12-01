@@ -50,6 +50,11 @@ public class GameManager : MonoBehaviour
     IEnumerator GetReady(float time)
     {
 
+        bool hadIntro = MuseumIntro.IsPlaying;
+        while (MuseumIntro.IsPlaying)
+            yield return null;
+        if (hadIntro)
+            time = 0f;
         ChangeState(GameState.GetReady);
 
 

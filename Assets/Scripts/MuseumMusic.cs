@@ -27,7 +27,7 @@ public sealed class MuseumMusic : MonoBehaviour
     {
         if (!source || !source.clip)
             return;
-        float target = source == wanted ? volume * gain : 0f;
+        float target = source == wanted ? volume * gain * (MuseumIntro.IsPlaying ? 0.35f : 1f) : 0f;
         if (target > 0f && !source.isPlaying)
             source.Play();
         source.volume = Mathf.MoveTowards(source.volume, target,

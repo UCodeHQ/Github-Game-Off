@@ -228,6 +228,7 @@ public sealed class PlayerCarry : MonoBehaviour
 
     private void OnGUI()
     {
+        if (MuseumIntro.IsPlaying) return;
         if (!view || !hand)
             return;
 

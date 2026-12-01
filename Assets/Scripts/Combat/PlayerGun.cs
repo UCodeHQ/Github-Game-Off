@@ -110,6 +110,7 @@ public sealed class PlayerGun : MonoBehaviour
 
     private void OnGUI()
     {
+        if (MuseumIntro.IsPlaying) return;
         CarryItem gun = carry ? carry.HeldItem : null;
         if (!GunStats.IsGun(gun))
             return;

@@ -12,6 +12,7 @@ public sealed class FirstPersonCrew : MonoBehaviour
 {
     private const float SwapDistance = 18f;
     private const float SwapCooldown = 5f;
+    private const float PossessionDuration = 15f;
     private const float ZoomTime = 0.22f;
 
     private Player player;
@@ -22,6 +23,8 @@ public sealed class FirstPersonCrew : MonoBehaviour
     private Collider bench;
     private Crew[] crew;
     private Crew current;
+    private Crew thief;
+    private float returnAt;
     private Crew target;
     private Crew switchingTo;
     private InputAction swap;
@@ -61,6 +64,7 @@ public sealed class FirstPersonCrew : MonoBehaviour
         bench = crewRoot.Find("Prop Bench")?.GetComponent<Collider>();
         var body = transform.GetComponentInChildren<SkinnedMeshRenderer>();
         current = new Crew(body, transform.position, transform.rotation, crewRoot);
+        thief = current;
         crew = crewRoot.Cast<Transform>()
             .Where(child => child != transform && child.GetComponentInChildren<SkinnedMeshRenderer>())
             .ToArray()
@@ -107,7 +111,7 @@ public sealed class FirstPersonCrew : MonoBehaviour
         };
         member.Health.Died += () =>
         {
-            if (member == current)
+            if (member == current || member == thief)
                 Defeat();
             else
                 member.Die();
@@ -144,7 +148,7 @@ public sealed class FirstPersonCrew : MonoBehaviour
             heist.RaiseAlarm();
         foreach (Crew member in crew)
         {
-            if (member == current || member.Dead || !member.Gun || member.Hostile)
+            if (member == current || member == thief || member.Dead || !member.Gun || member.Hostile)
                 continue;
             if (!heist && member != victim && Vector3.Distance(member.Feet, victim.Feet) > 16f)
                 continue;
@@ -239,7 +243,7 @@ public sealed class FirstPersonCrew : MonoBehaviour
         float chest = current.Height * 0.62f;
         foreach (Crew member in crew)
         {
-            if (member == current || member == switchingTo || member.Dead)
+            if (member == current || member == thief || member == switchingTo || member.Dead)
                 continue;
             if (heist && member.Gun)
             {
@@ -273,8 +277,16 @@ public sealed class FirstPersonCrew : MonoBehaviour
         if (player.ChangingCharacter)
             return;
 
+        if (current != thief && Time.time >= returnAt)
+        {
+            StartCoroutine(ChangeCharacter(thief));
+            return;
+        }
+
         target = LookAtCrew();
-        if (target != null && Time.unscaledTime >= readyAt && swap.WasPressedThisFrame())
+        if (current != thief && target == null)
+            target = thief;
+        if (target != null && (target == thief || Time.unscaledTime >= readyAt) && swap.WasPressedThisFrame())
             StartCoroutine(ChangeCharacter(target));
     }
 
@@ -355,15 +367,30 @@ public sealed class FirstPersonCrew : MonoBehaviour
         if (!Physics.Raycast(view.transform.position, view.transform.forward, out var hit, SwapDistance,
                 Physics.AllLayers, QueryTriggerInteraction.Ignore))
             return null;
-        return System.Array.Find(crew, member => member.Target == hit.collider);
+        return System.Array.Find(crew, member => !member.Dead && member != current && member.Target == hit.collider);
     }
 
     private IEnumerator ChangeCharacter(Crew next)
     {
+        if (defeated || player.ChangingCharacter || next == null || next.Dead ||
+            next == current)
+            yield break;
+        bool leavingThief = current == thief;
         player.ChangingCharacter = true;
         switchingTo = next;
         target = null;
         yield return Zoom(normalFov, normalFov * 0.58f);
+
+        // A hop can't extend the possession, even during the zoom.
+        if (!leavingThief && Time.time >= returnAt)
+            next = thief;
+        if (defeated || next.Dead)
+        {
+            switchingTo = null;
+            view.fieldOfView = normalFov;
+            player.ChangingCharacter = false;
+            yield break;
+        }
 
         Vector3 from = transform.position;
         Quaternion heading = transform.rotation;
@@ -380,7 +407,13 @@ public sealed class FirstPersonCrew : MonoBehaviour
         readyAt = Time.unscaledTime + SwapCooldown;
 
         yield return Zoom(normalFov * 0.58f, normalFov);
+        if (current == thief)
+            returnAt = 0f;
+        else if (leavingThief)
+            returnAt = Time.time + PossessionDuration;
         player.ChangingCharacter = false;
+        if (!defeated && current != thief && Time.time >= returnAt)
+            yield return ChangeCharacter(thief);
     }
 
     private IEnumerator Zoom(float from, float to)
@@ -472,13 +505,22 @@ public sealed class FirstPersonCrew : MonoBehaviour
 
     private void OnGUI()
     {
+        if (MuseumIntro.IsPlaying) return;
         DrawHealth();
         if (heist && crew != null && !defeated && !heist.Finished)
             DrawAlerts();
+        if (current != null && current != thief && !defeated && !player.ChangingCharacter &&
+            GameManager.Gary && GameManager.Gary.GetState() == GameState.Playing)
+        {
+            float seconds = Mathf.Max(0f, returnAt - Time.time);
+            GUI.Box(new Rect((Screen.width - 300f) * 0.5f, Screen.height * 0.5f + 46f, 300f, 26f),
+                $"Possession: {seconds:F1}s  |  Look away + Q to return");
+        }
         if (target == null || player.ChangingCharacter)
             return;
         float remaining = readyAt - Time.unscaledTime;
-        string hint = remaining > 0f ? $"Swap ready in {remaining:F1}s" : $"Q  Take over {target.Body.name}";
+        string hint = target == thief ? $"Q  Return to {MuseumIntro.ThiefName}"
+            : remaining > 0f ? $"Swap ready in {remaining:F1}s" : $"Q  Take over {target.Body.name}";
         var rect = new Rect((Screen.width - 220f) * 0.5f, Screen.height * 0.5f + 16f, 220f, 26f);
         GUI.Box(rect, hint);
     }
@@ -537,7 +579,7 @@ public sealed class FirstPersonCrew : MonoBehaviour
             fontStyle = FontStyle.Bold
         };
         label.normal.textColor = Color.white;
-        GUI.Label(frame, $"{current.Body.name}  {Mathf.CeilToInt(current.Health.Current)}", label);
+        GUI.Label(frame, $"{(current == thief ? MuseumIntro.ThiefName : current.Body.name)}  {Mathf.CeilToInt(current.Health.Current)}", label);
 
         if (!defeated)
             return;

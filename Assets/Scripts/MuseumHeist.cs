@@ -36,6 +36,7 @@ public sealed class MuseumHeist : MonoBehaviour
     private int bagCount;
     private int delivered;
     private bool[] packed;
+    private bool greeted;
     public bool HasBag { get; private set; }
     public bool Alarm { get; private set; }
     public bool Finished { get; private set; }
@@ -53,7 +54,6 @@ public sealed class MuseumHeist : MonoBehaviour
         parked = van.position;
         foreach (var crate in cargo)
             crate.gameObject.SetActive(false);
-        Say("Over here, by the cart. Come talk to me before you head inside.");
     }
 
     private void OnDestroy()
@@ -91,6 +91,11 @@ public sealed class MuseumHeist : MonoBehaviour
         if (!GameManager.Gary || GameManager.Gary.GetState() != GameState.Playing)
             return;
 
+        if (!greeted)
+        {
+            greeted = true;
+            Say("Silas. Over here, by the cart. Come talk to me before you head inside.");
+        }
         float beat = Mathf.Sin(Time.time * 1.7f);
         head.localRotation = headRest * Quaternion.Euler(0f, 0f, beat * 5f);
         arm.localRotation = armRest * Quaternion.Euler(Time.time < sayingUntil ? -20f + beat * 12f : beat * 3f, 0f, 0f);
@@ -205,6 +210,7 @@ public sealed class MuseumHeist : MonoBehaviour
 
     private void OnGUI()
     {
+        if (MuseumIntro.IsPlaying) return;
         if (!crew || !crew.CurrentHealth || crew.CurrentHealth.Dead)
             return;
         float scale = Mathf.Clamp(Mathf.Min(Screen.height / 720f, Screen.width / 900f), 0.58f, 2f);
