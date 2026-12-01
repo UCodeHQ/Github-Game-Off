@@ -872,31 +872,19 @@ place("Telescope", telescope, (26.4, 10.3), 30.0)
 place("Binoculars Case", binoculars_case, (29.4, 10.2))
 place("Golden Rose Case", golden_rose_case, (31.4, 7.5))
 place("History Painting", lambda s: painting(s, "paintingB"), (29.2, 6.74), 180.0)
-place("History Bench", bench, (29.2, 7.4))
 
 place("Duffel Bags", duffel_stack, (26.3, 5.4))
-place("Storage Shelf", shelf, (31.0, 6.25), 180.0)
 
-place("Washroom Stalls", stall_row, (28.6, 3.55))
-place("Washroom Sinks", sinks, (26.0, 2.0), 90.0)
-place("Washroom Plant", plant, (32.3, 0.5))
 
-place("Gem Case Emerald", lambda s: gem_case(s, "gem"), (34.6, 6.6))
-place("Gem Case Ruby", lambda s: gem_case(s, "ruby"), (37.2, 6.6))
 place("Gallery A Painting", lambda s: painting(s, "paintingA"), (33.9, 10.86))
-place("Gallery A Bench", bench, (38.2, 9.6), 90.0)
 place("Gallery B Painting North", lambda s: painting(s, "paintingC"), (40.2, 10.86))
 place("Gallery B Painting East", lambda s: painting(s, "paintingB"), (44.94, 7.8), -90.0)
-place("Statue East", statue, (41.0, 9.8))
-place("Gem Case Sapphire", lambda s: gem_case(s, "gem"), (43.6, 9.8))
 
 place("Crown Case", crown_case, (42.1, 2.2))
 place("Gold Stack West", gold_stack, (40.2, 0.8))
 place("Gold Stack East", gold_stack, (44.1, 1.5), 90.0)
 place("Vault Safe", safe, (44.3, 3.6), 180.0)
 
-place("Corridor Shelf", shelf, (34.2, 0.35))
-place("Corridor Trash", trash, (38.6, 4.0))
 
 place("Meteorite", meteorite, (33.0, 16.8))
 place("Mammoth Tusks", mammoth_tusks, (34.2, 19.0))

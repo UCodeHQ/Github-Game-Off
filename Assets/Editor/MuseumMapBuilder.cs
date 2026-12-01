@@ -46,6 +46,7 @@ public static class MuseumMapBuilder
                 Undo.DestroyObjectImmediate(part.gameObject);
         }
 
+        ClearEastWalkways(museum.transform);
         PlaceCrew(setup.transform, museum.transform);
         PlaceProps(setup.transform, museum.transform);
         BuildKeycard(setup.transform, museum.transform);
@@ -57,6 +58,20 @@ public static class MuseumMapBuilder
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log("Museum map built.");
+    }
+
+    public static void ClearEastWalkways(Transform museum)
+    {
+        // Keep the door swings and the service route clear.
+        string[] clutter = {
+            "Washroom Sinks", "Washroom Stalls", "Washroom Plant",
+            "Gem Case Emerald", "Gem Case Ruby", "Gem Case Sapphire",
+            "Gallery A Bench", "Statue East", "Corridor Shelf", "Corridor Trash",
+            "History Bench", "Storage Shelf"
+        };
+        foreach (var part in museum.GetComponentsInChildren<Transform>(true))
+            if (clutter.Contains(part.name))
+                UnityEngine.Object.DestroyImmediate(part.gameObject);
     }
 
     private static void ConfigureImport()
